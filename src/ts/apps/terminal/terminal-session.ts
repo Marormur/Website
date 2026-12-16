@@ -15,6 +15,15 @@ import {
     setTerminalInputShellFocused,
     syncTerminalInputMetrics,
 } from './terminal-input-shell.js';
+import {
+    expandGlobArgs,
+    globPatternToRegExp,
+    parseSegmentRedirection,
+    splitCommandList,
+    splitPipeline,
+    tokenizeShell,
+    type ShellToken,
+} from './terminal-shell.js';
 import logger from '../../core/logger.js';
 
 /**
@@ -30,6 +39,53 @@ import logger from '../../core/logger.js';
 export class TerminalSession extends BaseTab {
     private static readonly HOME_DIR = '/Users/marvin';
     private static readonly LEGACY_HOME_DIR = '/home/marvin';
+    private static readonly MAX_SUBCOMMAND_DEPTH = 5;
+    private static readonly BUILTIN_COMMANDS = new Set([
+        'help',
+        'clear',
+        'exit',
+        'cd',
+        'pwd',
+        'echo',
+        'export',
+        'unset',
+        'history',
+        'true',
+        'false',
+    ]);
+    private static readonly AVAILABLE_COMMANDS = [
+        'help',
+        'clear',
+        'exit',
+        'ls',
+        'pwd',
+        'cd',
+        'cat',
+        'touch',
+        'mkdir',
+        'rm',
+        'cp',
+        'mv',
+        'rmdir',
+        'head',
+        'tail',
+        'grep',
+        'wc',
+        'sort',
+        'uniq',
+        'find',
+        'history',
+        'env',
+        'export',
+        'unset',
+        'which',
+        'echo',
+        'date',
+        'whoami',
+        'uname',
+        'true',
+        'false',
+    ];
 
     outputElement: HTMLElement | null;
     inputElement: HTMLInputElement | null;
@@ -38,6 +94,9 @@ export class TerminalSession extends BaseTab {
     vfsCwd: string;
     previousVfsCwd: string;
     lastExecutedCommand: string;
+    env: Record<string, string>;
+    lastExitCode: number;
+    private _subcommandDepth: number;
 
     // VDOM State - tracks virtual tree for efficient updates
     private _vTree: VNode | null = null;
@@ -133,6 +192,9 @@ export class TerminalSession extends BaseTab {
         this.vfsCwd = TerminalSession.HOME_DIR;
         this.previousVfsCwd = TerminalSession.HOME_DIR;
         this.lastExecutedCommand = 'zsh';
+        this.env = this._createDefaultEnv();
+        this.lastExitCode = 0;
+        this._subcommandDepth = 0;
 
         // Ensure VirtualFS has default structure for tests/dev if storage is empty or corrupted
         try {
@@ -186,18 +248,98 @@ export class TerminalSession extends BaseTab {
         });
     }
 
+    private _createDefaultEnv(): Record<string, string> {
+        return {
+            USER: 'marvin',
+            HOME: TerminalSession.HOME_DIR,
+            PWD: this.vfsCwd,
+            OLDPWD: this.previousVfsCwd,
+            SHELL: '/bin/zsh',
+            HOSTNAME: 'portfolio.local',
+            PATH: '/usr/local/bin:/usr/bin:/bin',
+        };
+    }
+
+    private _getPrompt(): string {
+        const user = this.env['USER'] || 'marvin';
+        const host = (this.env['HOSTNAME'] || 'portfolio.local').split('.')[0] || 'portfolio';
+        return `${user}@${host}:${this.vfsCwd}$`;
+    }
+
     /**
      * Handle keydown events on terminal input
      */
     private _handleKeyDown(e: KeyboardEvent): void {
+        const input = this.inputElement;
+        if (!input) return;
+
+        if (e.ctrlKey && !e.metaKey && !e.altKey) {
+            const key = e.key.toLowerCase();
+            if (key === 'c') {
+                e.preventDefault();
+                this.addOutput(`${this._getPrompt()} ${input.value}^C`, 'command');
+                input.value = '';
+                this.historyIndex = this.commandHistory.length;
+                this.lastExitCode = 130;
+                this._focusInputAtEnd();
+                return;
+            }
+            if (key === 'l') {
+                e.preventDefault();
+                this.clearOutput();
+                this._syncInputMetrics();
+                return;
+            }
+            if (key === 'a') {
+                e.preventDefault();
+                input.setSelectionRange(0, 0);
+                return;
+            }
+            if (key === 'e') {
+                e.preventDefault();
+                const len = input.value.length;
+                input.setSelectionRange(len, len);
+                return;
+            }
+            if (key === 'u') {
+                e.preventDefault();
+                const pos = input.selectionStart ?? input.value.length;
+                input.value = input.value.slice(pos);
+                input.setSelectionRange(0, 0);
+                this._syncInputMetrics();
+                return;
+            }
+            if (key === 'k') {
+                e.preventDefault();
+                const pos = input.selectionStart ?? input.value.length;
+                input.value = input.value.slice(0, pos);
+                input.setSelectionRange(pos, pos);
+                this._syncInputMetrics();
+                return;
+            }
+            if (key === 'w') {
+                e.preventDefault();
+                const pos = input.selectionStart ?? input.value.length;
+                const before = input.value.slice(0, pos);
+                const after = input.value.slice(pos);
+                const trimmed = before.replace(/\S+\s*$/, '');
+                input.value = trimmed + after;
+                input.setSelectionRange(trimmed.length, trimmed.length);
+                this._syncInputMetrics();
+                return;
+            }
+        }
+
         if (e.key === 'Enter') {
             e.preventDefault();
-            const command = this.inputElement!.value.trim();
+            const command = input.value.trim();
             if (command) {
                 this.executeCommand(command);
                 // Note: commandHistory is now updated in executeCommand()
+            } else {
+                this.addOutput(this._getPrompt(), 'command');
             }
-            this.inputElement!.value = '';
+            input.value = '';
             this._focusInputAtEnd();
         } else if (e.key === 'ArrowUp') {
             e.preventDefault();
@@ -205,7 +347,7 @@ export class TerminalSession extends BaseTab {
                 this.historyIndex--;
                 const historyEntry = this.commandHistory[this.historyIndex];
                 if (historyEntry !== undefined) {
-                    this.inputElement!.value = historyEntry;
+                    input.value = historyEntry;
                     this._syncInputMetrics();
                 }
             }
@@ -215,12 +357,12 @@ export class TerminalSession extends BaseTab {
                 this.historyIndex++;
                 const historyEntry = this.commandHistory[this.historyIndex];
                 if (historyEntry !== undefined) {
-                    this.inputElement!.value = historyEntry;
+                    input.value = historyEntry;
                     this._syncInputMetrics();
                 }
             } else {
                 this.historyIndex = this.commandHistory.length;
-                this.inputElement!.value = '';
+                input.value = '';
                 this._syncInputMetrics();
             }
         } else if (e.key === 'Tab') {
@@ -270,11 +412,7 @@ export class TerminalSession extends BaseTab {
                     {
                         class: 'terminal-prompt-row',
                     },
-                    h(
-                        'span',
-                        { class: 'terminal-prompt text-blue-400' },
-                        `guest@marvin:${this.vfsCwd}$`
-                    ),
+                    h('span', { class: 'terminal-prompt text-blue-400' }, this._getPrompt()),
                     h(
                         'div',
                         {
@@ -358,27 +496,7 @@ export class TerminalSession extends BaseTab {
         const arg1 = tokens[1] ?? '';
 
         // Keep in sync with executeCommand() keys.
-        const availableCommands = [
-            'help',
-            'clear',
-            'exit',
-            'ls',
-            'pwd',
-            'cd',
-            'cat',
-            'touch',
-            'mkdir',
-            'rm',
-            'cp',
-            'mv',
-            'rmdir',
-            'head',
-            'tail',
-            'echo',
-            'date',
-            'whoami',
-            'uname',
-        ];
+        const availableCommands = TerminalSession.AVAILABLE_COMMANDS;
 
         // Debug: current CWD and raw input
         try {
@@ -417,7 +535,11 @@ export class TerminalSession extends BaseTab {
         }
 
         // Only complete for supported commands.
-        const completeForCmd = cmd === 'cd' || cmd === 'cat' || cmd === 'mkdir' || cmd === 'rm';
+        const fileOnlyCmds = new Set(['cat', 'head', 'tail', 'wc', 'sort', 'uniq']);
+        const folderOnlyCmds = new Set(['cd', 'mkdir', 'rmdir']);
+        const bothCmds = new Set(['rm', 'ls', 'cp', 'mv', 'touch', 'find']);
+        const completeForCmd =
+            fileOnlyCmds.has(cmd) || folderOnlyCmds.has(cmd) || bothCmds.has(cmd);
         if (!completeForCmd) return;
 
         // If user hasn't started typing an argument yet, don't change anything.
@@ -426,13 +548,9 @@ export class TerminalSession extends BaseTab {
         // mkdir: if argument ends with '/', the tests just expect it to stay stable.
         if (cmd === 'mkdir' && arg1.endsWith('/')) return;
 
-        const allowFolders = cmd === 'cd' || cmd === 'mkdir';
-        const allowFiles = cmd === 'cat' || cmd === 'rm';
-        const allowBoth = cmd === 'rm';
-
         this.completePathArgument(cmd, arg1, {
-            allowFolders: allowBoth ? true : allowFolders,
-            allowFiles: allowBoth ? true : allowFiles,
+            allowFolders: folderOnlyCmds.has(cmd) || bothCmds.has(cmd),
+            allowFiles: fileOnlyCmds.has(cmd) || bothCmds.has(cmd),
         });
     }
 
@@ -454,7 +572,7 @@ export class TerminalSession extends BaseTab {
     }
 
     private completePathArgument(
-        cmd: 'cd' | 'cat' | 'mkdir' | 'rm',
+        cmd: string,
         rawArg: string,
         opts: { allowFolders: boolean; allowFiles: boolean }
     ): void {
@@ -535,10 +653,7 @@ export class TerminalSession extends BaseTab {
                 const formatted = matches.map(
                     m => (m.item.type === 'folder' ? '📁 ' : '📄 ') + m.name
                 );
-                this.addOutput(
-                    `guest@marvin:${this.vfsCwd}$ ${this.inputElement!.value}`,
-                    'command'
-                );
+                this.addOutput(`${this._getPrompt()} ${this.inputElement!.value}`, 'command');
                 this.addOutput(formatted.join('  '), 'info');
             } catch {}
         }
@@ -548,158 +663,17 @@ export class TerminalSession extends BaseTab {
         this.addOutput('Willkommen im Terminal! Gib "help" ein für verfügbare Befehle.', 'info');
     }
 
-    private tokenizeCommandLine(input: string): string[] {
-        const tokens: string[] = [];
-        let current = '';
-        let quote: 'single' | 'double' | null = null;
-        let escaped = false;
-
-        for (let i = 0; i < input.length; i++) {
-            const ch = input[i] ?? '';
-
-            if (escaped) {
-                // Preserve the backslash for shell-like literal behavior (e.g. "\\n" stays "\\n").
-                current += `\\${ch}`;
-                escaped = false;
-                continue;
-            }
-
-            if (ch === '\\') {
-                escaped = true;
-                continue;
-            }
-
-            if (quote === 'single') {
-                if (ch === "'") quote = null;
-                else current += ch;
-                continue;
-            }
-
-            if (quote === 'double') {
-                if (ch === '"') quote = null;
-                else current += ch;
-                continue;
-            }
-
-            if (ch === "'") {
-                quote = 'single';
-                continue;
-            }
-            if (ch === '"') {
-                quote = 'double';
-                continue;
-            }
-
-            if (ch === '|' || ch === '<') {
-                if (current.length > 0) {
-                    tokens.push(current);
-                    current = '';
-                }
-                tokens.push(ch);
-                continue;
-            }
-
-            if (ch === '>') {
-                if (current.length > 0) {
-                    tokens.push(current);
-                    current = '';
-                }
-                if (input[i + 1] === '>') {
-                    tokens.push('>>');
-                    i++;
-                } else {
-                    tokens.push('>');
-                }
-                continue;
-            }
-
-            if (/\s/.test(ch)) {
-                if (current.length > 0) {
-                    tokens.push(current);
-                    current = '';
-                }
-                continue;
-            }
-
-            current += ch;
-        }
-
-        if (current.length > 0) tokens.push(current);
-        return tokens;
-    }
-
-    private splitByPipe(tokens: string[]): string[][] {
-        const segments: string[][] = [];
-        let current: string[] = [];
-
-        for (const token of tokens) {
-            if (token === '|') {
-                if (current.length === 0) return [];
-                segments.push(current);
-                current = [];
-            } else {
-                current.push(token);
-            }
-        }
-
-        if (current.length === 0) return [];
-        segments.push(current);
-        return segments;
-    }
-
-    private parseSegmentRedirection(tokens: string[]): {
-        argv: string[];
-        inputPath?: string;
-        outputPath?: string;
-        append?: boolean;
-        error?: string;
-    } {
-        const argv: string[] = [];
-        let inputPath: string | undefined;
-        let outputPath: string | undefined;
-        let append = false;
-
-        for (let i = 0; i < tokens.length; i++) {
-            const token = tokens[i] ?? '';
-            if (token === '<') {
-                const next = tokens[i + 1];
-                if (!next) return { argv, error: 'redirect: fehlender Pfad nach <' };
-                inputPath = next;
-                i++;
-                continue;
-            }
-
-            if (token === '>' || token === '>>') {
-                const next = tokens[i + 1];
-                if (!next) {
-                    return {
-                        argv,
-                        inputPath,
-                        error: `redirect: fehlender Pfad nach ${token}`,
-                    };
-                }
-                outputPath = next;
-                append = token === '>>';
-                i++;
-                continue;
-            }
-
-            argv.push(token);
-        }
-
-        return { argv, inputPath, outputPath, append };
-    }
-
-    private dispatchCommand(cmd: string, args: string[], stdin?: string): boolean {
-        const commands: Record<string, () => void> = {
+    private dispatchCommand(cmd: string, args: string[], stdin?: string): number | null {
+        let explicitExitCode: number | null = null;
+        const commands: Record<string, () => number | void> = {
             help: () => this.showHelp(),
             clear: () => this.clearOutput(),
             exit: () => this.exitShell(),
             ls: () => this.listDirectory(args),
             pwd: () => this.printWorkingDirectory(),
             cd: () => this.changeDirectory(args[0]),
-            cat: () => this.catFile(args[0], stdin),
-            touch: () => this.touch(args[0]),
+            cat: () => this.catFile(args, stdin),
+            touch: () => this.touch(args),
             mkdir: () => this.mkdir(args),
             rm: () => this.rm(args),
             cp: () => this.cp(args),
@@ -707,23 +681,36 @@ export class TerminalSession extends BaseTab {
             rmdir: () => this.rmdir(args),
             head: () => this.head(args, stdin),
             tail: () => this.tail(args, stdin),
-            echo: () => this.echo(args.join(' ')),
+            grep: () => this.grep(args, stdin),
+            wc: () => this.wc(args, stdin),
+            sort: () => this.sortLines(args, stdin),
+            uniq: () => this.uniqLines(args, stdin),
+            find: () => this.findFiles(args),
+            history: () => this.showHistory(args),
+            env: () => this.showEnv(),
+            export: () => this.exportVars(args),
+            unset: () => this.unsetVars(args),
+            which: () => this.which(args),
+            echo: () => this.echo(args),
             date: () => this.showDate(),
-            whoami: () => this.addOutput('marvin', 'output'),
+            whoami: () => this.addOutput(this.env['USER'] || 'marvin', 'output'),
             uname: () => this.uname(args),
+            true: () => 0,
+            false: () => 1,
         };
 
         const fn = commands[cmd];
-        if (!fn) return false;
-        fn();
-        return true;
+        if (!fn) return null;
+        const rc = fn();
+        if (typeof rc === 'number') explicitExitCode = rc;
+        return explicitExitCode ?? 0;
     }
 
     private executeCommandCaptured(
         cmd: string,
         args: string[],
         stdin?: string
-    ): { stdout: string[]; stderr: string[]; recognized: boolean } {
+    ): { stdout: string[]; stderr: string[]; exitCode: number; recognized: boolean } {
         const stdout: string[] = [];
         const stderr: string[] = [];
         const originalAddOutput = this.addOutput.bind(this);
@@ -737,18 +724,34 @@ export class TerminalSession extends BaseTab {
         };
 
         let recognized = false;
+        let exitCode = 0;
         try {
-            recognized = this.dispatchCommand(cmd, args, stdin);
-            if (!recognized) {
-                stderr.push(
-                    `Befehl nicht gefunden: ${cmd}. Gib "help" ein für verfügbare Befehle.`
-                );
+            // Standalone assignment syntax: FOO=bar (with no command after)
+            if (args.length === 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(cmd)) {
+                const eqIdx = cmd.indexOf('=');
+                const key = cmd.slice(0, eqIdx);
+                const val = cmd.slice(eqIdx + 1);
+                this.env[key] = val;
+                recognized = true;
+                exitCode = 0;
+            } else {
+                const rc = this.dispatchCommand(cmd, args, stdin);
+                if (rc === null) {
+                    recognized = false;
+                    exitCode = 127;
+                    stderr.push(
+                        `Befehl nicht gefunden: ${cmd}. Gib "help" ein für verfügbare Befehle.`
+                    );
+                } else {
+                    recognized = true;
+                    exitCode = rc !== 0 ? rc : stderr.length > 0 ? 1 : 0;
+                }
             }
         } finally {
             this.addOutput = originalAddOutput;
         }
 
-        return { stdout, stderr, recognized };
+        return { stdout, stderr, exitCode, recognized };
     }
 
     private writeRedirectOutput(pathArg: string, content: string, append: boolean): boolean {
@@ -777,30 +780,59 @@ export class TerminalSession extends BaseTab {
         }
 
         const current = (VirtualFS.getFile(target)?.content || '') as string;
-        const next = append ? current + content : content;
+        const separator =
+            append && current.length > 0 && content.length > 0 && !current.endsWith('\n')
+                ? '\n'
+                : '';
+        const next = append ? current + separator + content : content;
         return VirtualFS.writeFile(target, next);
     }
 
-    private executePipeline(tokens: string[]): boolean {
-        const segments = this.splitByPipe(tokens);
+    private runSubcommand(subcommand: string): string {
+        if (this._subcommandDepth >= TerminalSession.MAX_SUBCOMMAND_DEPTH) {
+            return '';
+        }
+        this._subcommandDepth++;
+        const captured: string[] = [];
+        const originalAddOutput = this.addOutput.bind(this);
+        this.addOutput = (
+            text: string,
+            type: 'command' | 'output' | 'error' | 'info' = 'output'
+        ): void => {
+            if (type !== 'command' && type !== 'error') captured.push(text);
+        };
+        try {
+            this.runCommandLineInternal(subcommand);
+        } finally {
+            this.addOutput = originalAddOutput;
+            this._subcommandDepth--;
+        }
+        return captured.join('\n');
+    }
+
+    private executePipelineTokens(tokens: ShellToken[]): number {
+        const segments = splitPipeline(tokens);
         if (segments.length === 0) {
             this.addOutput('Syntaxfehler bei Pipeline', 'error');
-            return true;
+            return 2;
         }
 
         let stdinText: string | undefined;
+        let lastCode = 0;
 
         for (let i = 0; i < segments.length; i++) {
-            const segment = segments[i] as string[];
-            const parsed = this.parseSegmentRedirection(segment);
+            const segment = segments[i] as ShellToken[];
+            const parsed = parseSegmentRedirection(segment, this.env, this.lastExitCode, sub =>
+                this.runSubcommand(sub)
+            );
             if (parsed.error) {
                 this.addOutput(parsed.error, 'error');
-                return true;
+                return 2;
             }
 
             if (i > 0 && parsed.inputPath) {
                 this.addOutput('redirect: < nur im ersten Pipeline-Segment erlaubt', 'error');
-                return true;
+                return 2;
             }
 
             if (i < segments.length - 1 && parsed.outputPath) {
@@ -808,85 +840,141 @@ export class TerminalSession extends BaseTab {
                     'redirect: > oder >> nur im letzten Pipeline-Segment erlaubt',
                     'error'
                 );
-                return true;
+                return 2;
             }
 
             if (parsed.inputPath) {
                 const content = VirtualFS.readFile(this.vfsResolve(parsed.inputPath));
                 if (content === null) {
                     this.addOutput(`redirect: Datei nicht gefunden: ${parsed.inputPath}`, 'error');
-                    return true;
+                    return 1;
                 }
                 stdinText = content;
             }
 
-            const [cmd, ...args] = parsed.argv;
+            const expandedArgv = expandGlobArgs(
+                parsed.argv,
+                dirPrefix => this.vfsResolve(dirPrefix),
+                resolvedDir => {
+                    const folder = VirtualFS.getFolder(resolvedDir);
+                    return folder ? Object.keys(folder.children || {}) : null;
+                }
+            );
+
+            const [cmd, ...args] = expandedArgv;
             if (!cmd) {
                 this.addOutput('Syntaxfehler: fehlender Befehl', 'error');
-                return true;
+                return 2;
+            }
+
+            // `clear` and `exit` need direct side effects when running standalone without redirection
+            if (
+                segments.length === 1 &&
+                !parsed.outputPath &&
+                !parsed.stderrPath &&
+                (cmd === 'clear' || cmd === 'exit')
+            ) {
+                const rc = this.dispatchCommand(cmd, args, stdinText);
+                return rc ?? 0;
             }
 
             const result = this.executeCommandCaptured(cmd, args, stdinText);
-            if (result.stderr.length > 0) {
-                result.stderr.forEach(line => this.addOutput(line, 'error'));
-                return true;
+            lastCode = result.exitCode;
+
+            let stdoutLines = result.stdout;
+            let stderrLines = result.stderr;
+
+            if (parsed.stderrToStdout) {
+                stdoutLines = [...stdoutLines, ...stderrLines];
+                stderrLines = [];
             }
 
-            const joined = result.stdout.join('\n');
+            if (parsed.stderrPath) {
+                const errContent = stderrLines.join('\n');
+                if (
+                    !this.writeRedirectOutput(parsed.stderrPath, errContent, !!parsed.stderrAppend)
+                ) {
+                    return 1;
+                }
+                stderrLines = [];
+            }
+
+            const joined = stdoutLines.join('\n');
 
             if (i === segments.length - 1) {
                 if (parsed.outputPath) {
                     if (!this.writeRedirectOutput(parsed.outputPath, joined, !!parsed.append)) {
-                        return true;
+                        return 1;
                     }
-                    return true;
+                    if (stderrLines.length > 0) {
+                        stderrLines.forEach(line => this.addOutput(line, 'error'));
+                    }
+                    return lastCode;
                 }
 
-                if (result.stdout.length === 0 && joined.length > 0) {
-                    this.addOutput(joined, 'output');
-                    return true;
+                stdoutLines.forEach(line => this.addOutput(line, 'output'));
+                if (stderrLines.length > 0) {
+                    stderrLines.forEach(line => this.addOutput(line, 'error'));
                 }
+                return lastCode;
+            }
 
-                result.stdout.forEach(line => this.addOutput(line, 'output'));
-                return true;
+            if (stderrLines.length > 0) {
+                stderrLines.forEach(line => this.addOutput(line, 'error'));
+            }
+
+            if (result.stderr.length > 0 && !parsed.stderrToStdout && !parsed.stderrPath) {
+                return lastCode;
             }
 
             stdinText = joined;
         }
 
-        return true;
+        return lastCode;
+    }
+
+    private runCommandLineInternal(command: string): number {
+        const tokenized = tokenizeShell(command);
+        if (tokenized.error) {
+            this.addOutput(tokenized.error, 'error');
+            this.lastExitCode = 2;
+            return 2;
+        }
+
+        if (tokenized.tokens.length === 0) {
+            return this.lastExitCode;
+        }
+
+        const list = splitCommandList(tokenized.tokens);
+        if (list.error) {
+            this.addOutput(list.error, 'error');
+            this.lastExitCode = 2;
+            return 2;
+        }
+
+        for (const entry of list.entries) {
+            if (entry.connector === '&&' && this.lastExitCode !== 0) continue;
+            if (entry.connector === '||' && this.lastExitCode === 0) continue;
+            this.lastExitCode = this.executePipelineTokens(entry.tokens);
+        }
+
+        return this.lastExitCode;
     }
 
     executeCommand(command: string): void {
-        this.addOutput(`guest@marvin:${this.vfsCwd}$ ${command}`, 'command');
-        const tokens = this.tokenizeCommandLine(command);
-        const [cmd, ...args] = tokens;
+        this.addOutput(`${this._getPrompt()} ${command}`, 'command');
 
-        if (cmd === undefined) return;
-
-        if (
-            tokens.some(token => token === '|' || token === '<' || token === '>' || token === '>>')
-        ) {
-            this.executePipeline(tokens);
-            this.commandHistory.push(command);
-            this.historyIndex = this.commandHistory.length;
-            this.updateContentState({ commandHistory: this.commandHistory });
-            this._updateTabTitle(command);
-            return;
-        }
-
-        const recognized = this.dispatchCommand(cmd, args);
-        if (!recognized) {
-            this.addOutput(
-                `Befehl nicht gefunden: ${cmd}. Gib "help" ein für verfügbare Befehle.`,
-                'error'
-            );
-        }
-
-        // Add command to history for session persistence
+        // Record in history before execution so `history` reflects prior commands cleanly
         this.commandHistory.push(command);
         this.historyIndex = this.commandHistory.length;
-        this.updateContentState({ commandHistory: this.commandHistory });
+
+        this.runCommandLineInternal(command);
+
+        this.updateContentState({
+            commandHistory: this.commandHistory,
+            env: this.env,
+            lastExitCode: this.lastExitCode,
+        });
         this._updateTabTitle(command);
     }
 
@@ -973,12 +1061,12 @@ export class TerminalSession extends BaseTab {
         const helpText = [
             'Verfügbare Befehle:',
             '  help     - Zeige diese Hilfe',
-            '  clear    - Lösche Ausgabe',
+            '  clear    - Lösche Ausgabe (Ctrl+L)',
             '  exit     - Beende die aktuelle Terminal-Sitzung',
-            '  ls [-la] [pfad] - Liste Dateien',
+            '  ls [-la] [pfad...] - Liste Dateien',
             '  pwd      - Zeige aktuelles Verzeichnis',
-            '  cd <dir> - Wechsle Verzeichnis',
-            '  cat <f>  - Zeige Dateiinhalt',
+            '  cd <dir> - Wechsle Verzeichnis (cd - für vorheriges)',
+            '  cat <f> [...] - Zeige Dateiinhalt',
             '  touch <f> [...] - Erstelle Datei oder aktualisiere Zeitstempel',
             '  mkdir [-p] <d> [...] - Erstelle Verzeichnis(se)',
             '  rm [-rf] <p> [...] - Lösche Datei/Verzeichnis',
@@ -987,89 +1075,109 @@ export class TerminalSession extends BaseTab {
             '  rmdir [-p] <d> [...] - Entferne leere Verzeichnisse',
             '  head [-n N] [file] - Zeige erste Zeilen',
             '  tail [-n N] [file] - Zeige letzte Zeilen',
+            '  grep [-invc] <muster> [file...] - Suche nach Textmuster',
+            '  wc [-lwc] [file...] - Zähle Zeilen, Wörter, Bytes',
+            '  sort [-rnu] [file] - Sortiere Zeilen',
+            '  uniq [-ci] [file] - Entferne aufeinanderfolgende Duplikate',
+            '  find [pfad] [-name <glob>] [-type f|d] [-maxdepth N] - Suche Dateien',
+            '  history [-c] [N] - Zeige Befehlsverlauf',
+            '  env / export [K=V] / unset <K> - Umgebungsvariablen verwalten',
+            '  which <cmd> - Zeige Befehlsort',
             '  echo <t> - Gebe Text aus',
-            '  date     - Zeige Datum/Zeit',
-            '  whoami   - Zeige Benutzername',
-            '  uname [-a] - Zeige Systeminfo',
-            '  Pipe/Redirect: cmd1 | cmd2, > file, >> file, < file',
+            '  date / whoami / uname [-a] / true / false',
+            '  Pipe/Redirect: cmd1 | cmd2, > file, >> file, < file, 2> err, 2>&1',
+            '  Shell: &&, ||, ;, $VAR, $?, $(cmd), Globbing (*, ?), Ctrl+C/L/A/E/U/K/W',
         ];
         helpText.forEach(l => this.addOutput(l, 'info'));
     }
 
-    listDirectory(args: string[] = []): void {
+    listDirectory(args: string[] = []): number {
         let showLong = false;
-        let targetPathArg: string | undefined;
+        let showAll = false;
+        const targets: string[] = [];
 
         for (const arg of args) {
             if (arg.startsWith('-') && arg !== '-') {
                 for (const flag of arg.slice(1)) {
                     if (flag === 'l') showLong = true;
-                    else if (flag === 'a') {
-                        // Hidden files are currently not modeled in VFS; accept flag as no-op.
-                    } else {
+                    else if (flag === 'a') showAll = true;
+                    else {
                         this.addOutput(`ls: ungültige Option -- ${flag}`, 'error');
-                        return;
+                        return 1;
                     }
                 }
                 continue;
             }
+            targets.push(arg);
+        }
 
-            if (targetPathArg === undefined) {
-                targetPathArg = arg;
-            } else {
-                this.addOutput('ls: zu viele Operanden', 'error');
+        if (targets.length === 0) targets.push('');
+
+        let exitCode = 0;
+        const multiple = targets.length > 1;
+
+        targets.forEach((targetPathArg, index) => {
+            const target = this.vfsResolve(targetPathArg || undefined);
+            const item = VirtualFS.get(target);
+            if (!item) {
+                this.addOutput(
+                    `ls: ${targetPathArg || target}: Datei oder Verzeichnis nicht gefunden`,
+                    'error'
+                );
+                exitCode = 1;
                 return;
             }
-        }
 
-        const target = this.vfsResolve(targetPathArg);
-        const item = VirtualFS.get(target);
-        if (!item) {
-            this.addOutput(
-                `ls: ${targetPathArg || target}: Datei oder Verzeichnis nicht gefunden`,
-                'error'
-            );
-            return;
-        }
-        if (item.type === 'file') {
-            const fileName = target.split('/').pop() || target;
-            if (showLong) {
-                const size = item.size || 0;
-                const modified = item.modified || new Date().toISOString();
-                const stamp = new Date(modified).toLocaleString('de-DE');
-                this.addOutput(
-                    `-rw-r--r-- ${size.toString().padStart(6, ' ')} ${stamp} ${fileName}`
-                );
-            } else {
-                this.addOutput('📄 ' + fileName, 'output');
-            }
-            return;
-        }
-        const entries = VirtualFS.list(target);
-        const names = Object.keys(entries).sort((a, b) => a.localeCompare(b));
-        if (names.length === 0) {
-            this.addOutput('(leer)', 'output');
-            return;
-        }
-        names.forEach(name => {
-            const child = entries[name];
-            if (child) {
+            if (item.type === 'file') {
+                const displayName = targetPathArg || target.split('/').pop() || target;
                 if (showLong) {
-                    const perms = child.type === 'folder' ? 'drwxr-xr-x' : '-rw-r--r--';
-                    const size = child.type === 'file' ? child.size || 0 : 0;
-                    const modified = child.modified || new Date().toISOString();
+                    const size = item.size || 0;
+                    const modified = item.modified || new Date().toISOString();
                     const stamp = new Date(modified).toLocaleString('de-DE');
-                    const displayName = child.type === 'folder' ? `${name}/` : name;
                     this.addOutput(
-                        `${perms} ${size.toString().padStart(6, ' ')} ${stamp} ${displayName}`,
-                        'output'
+                        `-rw-r--r-- ${size.toString().padStart(6, ' ')} ${stamp} ${displayName}`
                     );
                 } else {
-                    const prefix = child.type === 'folder' ? '📁 ' : '📄 ';
-                    this.addOutput(prefix + name, 'output');
+                    this.addOutput('📄 ' + displayName, 'output');
                 }
+                return;
             }
+
+            if (multiple) {
+                if (index > 0) this.addOutput('', 'output');
+                this.addOutput(`${targetPathArg || target}:`, 'output');
+            }
+
+            const entries = VirtualFS.list(target);
+            const names = Object.keys(entries)
+                .filter(name => showAll || !name.startsWith('.'))
+                .sort((a, b) => a.localeCompare(b));
+            if (names.length === 0) {
+                this.addOutput('(leer)', 'output');
+                return;
+            }
+            names.forEach(name => {
+                const child = entries[name];
+                if (child) {
+                    if (showLong) {
+                        const perms = child.type === 'folder' ? 'drwxr-xr-x' : '-rw-r--r--';
+                        const size = child.type === 'file' ? child.size || 0 : 0;
+                        const modified = child.modified || new Date().toISOString();
+                        const stamp = new Date(modified).toLocaleString('de-DE');
+                        const displayName = child.type === 'folder' ? `${name}/` : name;
+                        this.addOutput(
+                            `${perms} ${size.toString().padStart(6, ' ')} ${stamp} ${displayName}`,
+                            'output'
+                        );
+                    } else {
+                        const prefix = child.type === 'folder' ? '📁 ' : '📄 ';
+                        this.addOutput(prefix + name, 'output');
+                    }
+                }
+            });
         });
+
+        return exitCode;
     }
 
     printWorkingDirectory(): void {
@@ -1092,13 +1200,15 @@ export class TerminalSession extends BaseTab {
 
             this.vfsCwd = target;
             this.previousVfsCwd = current;
+            this.env['OLDPWD'] = current;
+            this.env['PWD'] = target;
             this.updatePrompt();
             this.updateContentState({ currentPath: this.vfsCwd, vfsCwd: this.vfsCwd });
             this._updateTabTitle();
             return;
         }
 
-        const target = this.vfsResolve(path || TerminalSession.HOME_DIR);
+        const target = this.vfsResolve(path || this.env['HOME'] || TerminalSession.HOME_DIR);
         const folder = VirtualFS.getFolder(target);
         if (!folder) {
             this.addOutput(`Verzeichnis nicht gefunden: ${path || target}`, 'error');
@@ -1106,29 +1216,548 @@ export class TerminalSession extends BaseTab {
         }
         this.vfsCwd = target;
         this.previousVfsCwd = current;
+        this.env['OLDPWD'] = current;
+        this.env['PWD'] = target;
         this.updatePrompt();
         this.updateContentState({ currentPath: this.vfsCwd, vfsCwd: this.vfsCwd });
         this._updateTabTitle();
     }
 
-    catFile(filename?: string, stdin?: string): void {
-        if (!filename) {
+    catFile(files?: string[] | string, stdin?: string): number {
+        const fileList = Array.isArray(files) ? files : files ? [files] : [];
+        if (fileList.length === 0) {
             if (typeof stdin === 'string') {
                 this.addOutput(stdin, 'output');
-                return;
+                return 0;
             }
             this.addOutput('Dateiname fehlt', 'error');
-            return;
+            return 1;
         }
 
-        const target = this.vfsResolve(filename);
-        const file = VirtualFS.getFile(target);
-        if (!file) this.addOutput(`Datei nicht gefunden: ${filename}`, 'error');
-        else this.addOutput(file.content, 'output');
+        let exitCode = 0;
+        for (const filename of fileList) {
+            if (filename === '-' && typeof stdin === 'string') {
+                this.addOutput(stdin, 'output');
+                continue;
+            }
+            const target = this.vfsResolve(filename);
+            const file = VirtualFS.getFile(target);
+            if (!file) {
+                this.addOutput(`Datei nicht gefunden: ${filename}`, 'error');
+                exitCode = 1;
+            } else {
+                this.addOutput(file.content, 'output');
+            }
+        }
+        return exitCode;
     }
 
-    echo(text: string): void {
+    echo(args: string[] | string): void {
+        if (typeof args === 'string') {
+            this.addOutput(args, 'output');
+            return;
+        }
+        let interpretEscapes = false;
+        let idx = 0;
+        while (idx < args.length) {
+            const a = args[idx] ?? '';
+            if (a === '-e') {
+                interpretEscapes = true;
+                idx++;
+            } else if (a === '-n' || a === '-E') {
+                idx++;
+            } else {
+                break;
+            }
+        }
+        let text = args.slice(idx).join(' ');
+        if (interpretEscapes) {
+            text = text
+                .replace(/\\n/g, '\n')
+                .replace(/\\t/g, '\t')
+                .replace(/\\r/g, '\r')
+                .replace(/\\\\/g, '\\');
+        }
         this.addOutput(text, 'output');
+    }
+
+    grep(args: string[] = [], stdin?: string): number {
+        let ignoreCase = false;
+        let lineNumbers = false;
+        let invertMatch = false;
+        let countOnly = false;
+        const positional: string[] = [];
+
+        for (const arg of args) {
+            if (arg.startsWith('-') && arg !== '-') {
+                for (const flag of arg.slice(1)) {
+                    if (flag === 'i') ignoreCase = true;
+                    else if (flag === 'n') lineNumbers = true;
+                    else if (flag === 'v') invertMatch = true;
+                    else if (flag === 'c') countOnly = true;
+                    else {
+                        this.addOutput(`grep: ungültige Option -- ${flag}`, 'error');
+                        return 2;
+                    }
+                }
+                continue;
+            }
+            positional.push(arg);
+        }
+
+        const pattern = positional[0];
+        if (pattern === undefined) {
+            this.addOutput('grep: Suchmuster fehlt', 'error');
+            return 2;
+        }
+
+        let regex: RegExp;
+        try {
+            regex = new RegExp(pattern, ignoreCase ? 'i' : '');
+        } catch {
+            this.addOutput(`grep: ungültiger regulärer Ausdruck: ${pattern}`, 'error');
+            return 2;
+        }
+
+        const files = positional.slice(1);
+        const sources: Array<{ label?: string; content: string }> = [];
+
+        if (files.length === 0) {
+            if (typeof stdin !== 'string') {
+                this.addOutput('grep: keine Eingabe oder Datei angegeben', 'error');
+                return 2;
+            }
+            sources.push({ content: stdin });
+        } else {
+            let hadReadError = false;
+            for (const f of files) {
+                const content = VirtualFS.readFile(this.vfsResolve(f));
+                if (content === null) {
+                    this.addOutput(`grep: ${f}: Datei nicht gefunden`, 'error');
+                    hadReadError = true;
+                } else {
+                    sources.push({ label: files.length > 1 ? f : undefined, content });
+                }
+            }
+            if (hadReadError && sources.length === 0) return 2;
+        }
+
+        let totalMatches = 0;
+        for (const src of sources) {
+            const lines = src.content === '' ? [] : src.content.split(/\r?\n/);
+            let fileMatches = 0;
+            lines.forEach((line, i) => {
+                const matched = regex.test(line);
+                if (invertMatch ? !matched : matched) {
+                    fileMatches++;
+                    totalMatches++;
+                    if (!countOnly) {
+                        const prefixParts: string[] = [];
+                        if (src.label) prefixParts.push(src.label);
+                        if (lineNumbers) prefixParts.push(String(i + 1));
+                        const prefix = prefixParts.length > 0 ? `${prefixParts.join(':')}:` : '';
+                        this.addOutput(`${prefix}${line}`, 'output');
+                    }
+                }
+            });
+            if (countOnly) {
+                const prefix = src.label ? `${src.label}:` : '';
+                this.addOutput(`${prefix}${fileMatches}`, 'output');
+            }
+        }
+
+        return totalMatches > 0 ? 0 : 1;
+    }
+
+    wc(args: string[] = [], stdin?: string): number {
+        let showLines = false;
+        let showWords = false;
+        let showBytes = false;
+        const files: string[] = [];
+
+        for (const arg of args) {
+            if (arg.startsWith('-') && arg !== '-') {
+                for (const flag of arg.slice(1)) {
+                    if (flag === 'l') showLines = true;
+                    else if (flag === 'w') showWords = true;
+                    else if (flag === 'c' || flag === 'm') showBytes = true;
+                    else {
+                        this.addOutput(`wc: ungültige Option -- ${flag}`, 'error');
+                        return 1;
+                    }
+                }
+                continue;
+            }
+            files.push(arg);
+        }
+
+        if (!showLines && !showWords && !showBytes) {
+            showLines = true;
+            showWords = true;
+            showBytes = true;
+        }
+
+        const countStats = (text: string): { lines: number; words: number; bytes: number } => {
+            const lines = text.length === 0 ? 0 : text.split(/\r?\n/).length;
+            const trimmed = text.trim();
+            const words = trimmed.length === 0 ? 0 : trimmed.split(/\s+/).length;
+            const bytes = new TextEncoder().encode(text).length;
+            return { lines, words, bytes };
+        };
+
+        const formatStats = (
+            s: { lines: number; words: number; bytes: number },
+            label?: string
+        ): string => {
+            const cols: string[] = [];
+            if (showLines) cols.push(String(s.lines));
+            if (showWords) cols.push(String(s.words));
+            if (showBytes) cols.push(String(s.bytes));
+            return label ? `${cols.join(' ')} ${label}` : cols.join(' ');
+        };
+
+        if (files.length === 0) {
+            if (typeof stdin !== 'string') {
+                this.addOutput('wc: keine Eingabe oder Datei angegeben', 'error');
+                return 1;
+            }
+            this.addOutput(formatStats(countStats(stdin)), 'output');
+            return 0;
+        }
+
+        let exitCode = 0;
+        const total = { lines: 0, words: 0, bytes: 0 };
+        for (const f of files) {
+            const content = VirtualFS.readFile(this.vfsResolve(f));
+            if (content === null) {
+                this.addOutput(`wc: ${f}: Datei nicht gefunden`, 'error');
+                exitCode = 1;
+                continue;
+            }
+            const s = countStats(content);
+            total.lines += s.lines;
+            total.words += s.words;
+            total.bytes += s.bytes;
+            this.addOutput(formatStats(s, f), 'output');
+        }
+
+        if (files.length > 1) {
+            this.addOutput(formatStats(total, 'total'), 'output');
+        }
+        return exitCode;
+    }
+
+    sortLines(args: string[] = [], stdin?: string): number {
+        let reverse = false;
+        let numeric = false;
+        let unique = false;
+        let pathArg: string | undefined;
+
+        for (const arg of args) {
+            if (arg.startsWith('-') && arg !== '-') {
+                for (const flag of arg.slice(1)) {
+                    if (flag === 'r') reverse = true;
+                    else if (flag === 'n') numeric = true;
+                    else if (flag === 'u') unique = true;
+                    else {
+                        this.addOutput(`sort: ungültige Option -- ${flag}`, 'error');
+                        return 1;
+                    }
+                }
+                continue;
+            }
+            if (!pathArg) pathArg = arg;
+            else {
+                this.addOutput('sort: zu viele Operanden', 'error');
+                return 1;
+            }
+        }
+
+        const content =
+            pathArg !== undefined
+                ? VirtualFS.readFile(this.vfsResolve(pathArg))
+                : typeof stdin === 'string'
+                  ? stdin
+                  : null;
+        if (content === null) {
+            this.addOutput('sort: Datei nicht gefunden oder keine Eingabe', 'error');
+            return 1;
+        }
+
+        let lines = content === '' ? [] : content.split(/\r?\n/);
+        lines.sort((a, b) => {
+            let cmp: number;
+            if (numeric) {
+                const na = parseFloat(a);
+                const nb = parseFloat(b);
+                cmp = (Number.isNaN(na) ? 0 : na) - (Number.isNaN(nb) ? 0 : nb);
+                if (cmp === 0) cmp = a.localeCompare(b);
+            } else {
+                cmp = a.localeCompare(b);
+            }
+            return reverse ? -cmp : cmp;
+        });
+
+        if (unique) {
+            lines = lines.filter((line, idx) => idx === 0 || line !== lines[idx - 1]);
+        }
+
+        lines.forEach(l => this.addOutput(l, 'output'));
+        return 0;
+    }
+
+    uniqLines(args: string[] = [], stdin?: string): number {
+        let showCount = false;
+        let ignoreCase = false;
+        let pathArg: string | undefined;
+
+        for (const arg of args) {
+            if (arg.startsWith('-') && arg !== '-') {
+                for (const flag of arg.slice(1)) {
+                    if (flag === 'c') showCount = true;
+                    else if (flag === 'i') ignoreCase = true;
+                    else {
+                        this.addOutput(`uniq: ungültige Option -- ${flag}`, 'error');
+                        return 1;
+                    }
+                }
+                continue;
+            }
+            if (!pathArg) pathArg = arg;
+            else {
+                this.addOutput('uniq: zu viele Operanden', 'error');
+                return 1;
+            }
+        }
+
+        const content =
+            pathArg !== undefined
+                ? VirtualFS.readFile(this.vfsResolve(pathArg))
+                : typeof stdin === 'string'
+                  ? stdin
+                  : null;
+        if (content === null) {
+            this.addOutput('uniq: Datei nicht gefunden oder keine Eingabe', 'error');
+            return 1;
+        }
+
+        const lines = content === '' ? [] : content.split(/\r?\n/);
+        const groups: Array<{ line: string; count: number }> = [];
+        for (const line of lines) {
+            const last = groups[groups.length - 1];
+            const same =
+                last !== undefined &&
+                (ignoreCase ? last.line.toLowerCase() === line.toLowerCase() : last.line === line);
+            if (same && last) {
+                last.count++;
+            } else {
+                groups.push({ line, count: 1 });
+            }
+        }
+
+        groups.forEach(g => {
+            this.addOutput(
+                showCount ? `${String(g.count).padStart(4, ' ')} ${g.line}` : g.line,
+                'output'
+            );
+        });
+        return 0;
+    }
+
+    findFiles(args: string[] = []): number {
+        let rootArg = '.';
+        let namePattern: string | undefined;
+        let nameIgnoreCase = false;
+        let typeFilter: 'f' | 'd' | undefined;
+        let maxDepth: number | undefined;
+
+        let i = 0;
+        if (args[0] && !args[0].startsWith('-')) {
+            rootArg = args[0];
+            i = 1;
+        }
+
+        for (; i < args.length; i++) {
+            const arg = args[i] ?? '';
+            if (arg === '-name' || arg === '-iname') {
+                const next = args[i + 1];
+                if (!next) {
+                    this.addOutput(`find: fehlendes Argument für ${arg}`, 'error');
+                    return 1;
+                }
+                namePattern = next;
+                nameIgnoreCase = arg === '-iname';
+                i++;
+            } else if (arg === '-type') {
+                const next = args[i + 1];
+                if (next !== 'f' && next !== 'd') {
+                    this.addOutput(`find: ungültiger Typ: ${next ?? ''}`, 'error');
+                    return 1;
+                }
+                typeFilter = next;
+                i++;
+            } else if (arg === '-maxdepth') {
+                const val = Number(args[i + 1]);
+                if (!Number.isFinite(val) || val < 0) {
+                    this.addOutput('find: ungültige Tiefe für -maxdepth', 'error');
+                    return 1;
+                }
+                maxDepth = Math.floor(val);
+                i++;
+            } else {
+                this.addOutput(`find: unbekannte Option: ${arg}`, 'error');
+                return 1;
+            }
+        }
+
+        const resolvedRoot = this.vfsResolve(rootArg);
+        const rootItem = VirtualFS.get(resolvedRoot);
+        if (!rootItem) {
+            this.addOutput(`find: ${rootArg}: Datei oder Verzeichnis nicht gefunden`, 'error');
+            return 1;
+        }
+
+        const baseRegex = namePattern ? globPatternToRegExp(namePattern) : null;
+        const nameRegex = baseRegex
+            ? nameIgnoreCase
+                ? new RegExp(baseRegex.source, 'i')
+                : baseRegex
+            : null;
+        const displayRoot =
+            rootArg.endsWith('/') && rootArg !== '/' ? rootArg.slice(0, -1) : rootArg;
+
+        const walk = (absPath: string, displayPath: string, depth: number): void => {
+            const item = VirtualFS.get(absPath);
+            if (!item) return;
+
+            const baseName = absPath === '/' ? '/' : absPath.split('/').pop() || displayPath;
+            const matchesType =
+                !typeFilter ||
+                (typeFilter === 'f' && item.type === 'file') ||
+                (typeFilter === 'd' && item.type === 'folder');
+            const matchesName = !nameRegex || nameRegex.test(baseName);
+
+            if (matchesType && matchesName) {
+                this.addOutput(displayPath, 'output');
+            }
+
+            if (item.type !== 'folder') return;
+            if (maxDepth !== undefined && depth >= maxDepth) return;
+
+            const children = VirtualFS.list(absPath);
+            for (const name of Object.keys(children).sort((a, b) => a.localeCompare(b))) {
+                const childAbs = absPath === '/' ? `/${name}` : `${absPath}/${name}`;
+                const childDisplay = displayPath === '/' ? `/${name}` : `${displayPath}/${name}`;
+                walk(childAbs, childDisplay, depth + 1);
+            }
+        };
+
+        walk(resolvedRoot, displayRoot, 0);
+        return 0;
+    }
+
+    showHistory(args: string[] = []): number {
+        if (args[0] === '-c') {
+            this.commandHistory = [];
+            this.historyIndex = 0;
+            return 0;
+        }
+
+        let limit = this.commandHistory.length;
+        if (args[0] !== undefined) {
+            const n = Number(args[0]);
+            if (!Number.isFinite(n) || n < 0) {
+                this.addOutput(`history: ungültige Anzahl: ${args[0]}`, 'error');
+                return 1;
+            }
+            limit = Math.floor(n);
+        }
+
+        const startIdx = Math.max(0, this.commandHistory.length - limit);
+        for (let i = startIdx; i < this.commandHistory.length; i++) {
+            const entry = this.commandHistory[i];
+            if (entry !== undefined) {
+                this.addOutput(`${String(i + 1).padStart(4, ' ')}  ${entry}`, 'output');
+            }
+        }
+        return 0;
+    }
+
+    showEnv(): void {
+        Object.keys(this.env)
+            .sort((a, b) => a.localeCompare(b))
+            .forEach(key => {
+                this.addOutput(`${key}=${this.env[key] ?? ''}`, 'output');
+            });
+    }
+
+    exportVars(args: string[] = []): number {
+        if (args.length === 0) {
+            Object.keys(this.env)
+                .sort((a, b) => a.localeCompare(b))
+                .forEach(key => {
+                    this.addOutput(`export ${key}="${this.env[key] ?? ''}"`, 'output');
+                });
+            return 0;
+        }
+
+        for (const arg of args) {
+            const eqIdx = arg.indexOf('=');
+            if (eqIdx === -1) {
+                if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(arg)) {
+                    this.addOutput(`export: ungültiger Bezeichner: ${arg}`, 'error');
+                    return 1;
+                }
+                if (!(arg in this.env)) this.env[arg] = '';
+            } else {
+                const key = arg.slice(0, eqIdx);
+                const val = arg.slice(eqIdx + 1);
+                if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+                    this.addOutput(`export: ungültiger Bezeichner: ${key}`, 'error');
+                    return 1;
+                }
+                this.env[key] = val;
+            }
+        }
+
+        this.updatePrompt();
+        return 0;
+    }
+
+    unsetVars(args: string[] = []): number {
+        if (args.length === 0) {
+            this.addOutput('unset: fehlender Variablenname', 'error');
+            return 1;
+        }
+        for (const key of args) {
+            if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
+                this.addOutput(`unset: ungültiger Bezeichner: ${key}`, 'error');
+                return 1;
+            }
+            delete this.env[key];
+        }
+        this.updatePrompt();
+        return 0;
+    }
+
+    which(args: string[] = []): number {
+        if (args.length === 0) {
+            this.addOutput('which: fehlender Befehlsname', 'error');
+            return 1;
+        }
+
+        let exitCode = 0;
+        for (const name of args) {
+            if (!TerminalSession.AVAILABLE_COMMANDS.includes(name)) {
+                this.addOutput(`${name} not found`, 'error');
+                exitCode = 1;
+            } else if (TerminalSession.BUILTIN_COMMANDS.has(name)) {
+                this.addOutput(`${name}: shell built-in command`, 'output');
+            } else {
+                this.addOutput(`/usr/bin/${name}`, 'output');
+            }
+        }
+        return exitCode;
     }
 
     showDate(): void {
@@ -1251,7 +1880,7 @@ export class TerminalSession extends BaseTab {
         // Update prompt element directly without full VDOM re-render
         const prompt = this.element?.querySelector('.terminal-prompt') as HTMLElement | null;
         if (prompt) {
-            prompt.textContent = `guest@marvin:${this.vfsCwd}$`;
+            prompt.textContent = this._getPrompt();
         }
     }
 
@@ -1305,35 +1934,45 @@ export class TerminalSession extends BaseTab {
         return '/' + resolved.join('/');
     }
 
-    touch(path?: string): void {
-        if (!path) {
+    touch(paths?: string[] | string): number {
+        const list = Array.isArray(paths) ? paths : paths ? [paths] : [];
+        if (list.length === 0) {
             this.addOutput('Pfad/Dateiname fehlt', 'error');
-            return;
+            return 1;
         }
 
-        const target = this.vfsResolve(path);
-        const existing = VirtualFS.get(target);
-        if (existing) {
-            if (existing.type === 'folder') {
-                this.addOutput(`touch: ${target}: Ist ein Verzeichnis`, 'error');
-                return;
+        let exitCode = 0;
+        for (const path of list) {
+            const target = this.vfsResolve(path);
+            const existing = VirtualFS.get(target);
+            if (existing) {
+                if (existing.type === 'folder') {
+                    this.addOutput(`touch: ${target}: Ist ein Verzeichnis`, 'error');
+                    exitCode = 1;
+                    continue;
+                }
+                // Unix-like touch behavior: update mtime when file already exists.
+                VirtualFS.writeFile(target, existing.content);
+                continue;
             }
-            // Unix-like touch behavior: update mtime when file already exists.
-            VirtualFS.writeFile(target, existing.content);
-            return;
-        }
 
-        const parts = target.split('/');
-        const name = parts.pop() as string;
-        const parentPath = parts.join('/');
-        const parent = VirtualFS.getFolder(parentPath);
-        if (!parent) {
-            this.addOutput(`Übergeordnetes Verzeichnis nicht gefunden: ${parentPath}`, 'error');
-            return;
-        }
+            const parts = target.split('/');
+            const name = parts.pop() as string;
+            const parentPath = parts.join('/');
+            const parent = VirtualFS.getFolder(parentPath);
+            if (!parent) {
+                this.addOutput(`Übergeordnetes Verzeichnis nicht gefunden: ${parentPath}`, 'error');
+                exitCode = 1;
+                continue;
+            }
 
-        const ok = VirtualFS.createFile([...parts, name].join('/'), '');
-        if (!ok) this.addOutput(`Konnte Datei nicht erstellen: ${target}`, 'error');
+            const ok = VirtualFS.createFile([...parts, name].join('/'), '');
+            if (!ok) {
+                this.addOutput(`Konnte Datei nicht erstellen: ${target}`, 'error');
+                exitCode = 1;
+            }
+        }
+        return exitCode;
     }
 
     mkdir(args: string[] | string): void {
@@ -1669,6 +2308,8 @@ export class TerminalSession extends BaseTab {
             vfsCwd: this.vfsCwd,
             previousVfsCwd: this.previousVfsCwd,
             lastExecutedCommand: this.lastExecutedCommand,
+            env: { ...this.env },
+            lastExitCode: this.lastExitCode,
         } as TabState;
     }
 
@@ -1691,6 +2332,20 @@ export class TerminalSession extends BaseTab {
             session.previousVfsCwd = session.resolveExistingDirectory(state['previousVfsCwd']);
         } else {
             session.previousVfsCwd = session.vfsCwd;
+        }
+
+        if (state['env'] && typeof state['env'] === 'object' && !Array.isArray(state['env'])) {
+            const restoredEnv: Record<string, string> = { ...session._createDefaultEnv() };
+            for (const [k, v] of Object.entries(state['env'] as Record<string, unknown>)) {
+                if (typeof v === 'string') restoredEnv[k] = v;
+            }
+            session.env = restoredEnv;
+        }
+        session.env['PWD'] = session.vfsCwd;
+        session.env['OLDPWD'] = session.previousVfsCwd;
+
+        if (typeof state['lastExitCode'] === 'number') {
+            session.lastExitCode = state['lastExitCode'];
         }
 
         if (state['commandHistory']) {
