@@ -45,9 +45,18 @@ jobs:
                     exit 0
                   fi
 
-                  gh pr view "$PR_NUMBER" --repo "$REPO" \
-                    --json author,headRefName,headRefOid,state,isDraft,baseRefName,mergeable,mergeStateStatus,statusCheckRollup,url \
-                    > pr.json
+                  # GitHub may report mergeability as UNKNOWN while it recomputes after a
+                  # base-branch change; poll briefly instead of rejecting the PR.
+                  for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+                    gh pr view "$PR_NUMBER" --repo "$REPO" \
+                      --json author,headRefName,headRefOid,state,isDraft,baseRefName,mergeable,mergeStateStatus,statusCheckRollup,url \
+                      > pr.json
+                    mergeable=$(python3 -c 'import json; print(json.load(open("pr.json"))["mergeable"])')
+                    if [ "$mergeable" != "UNKNOWN" ]; then
+                      break
+                    fi
+                    sleep 5
+                  done
 
                   python3 - <<'PY'
                   import json
