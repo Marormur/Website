@@ -9786,6 +9786,10 @@ html.dark .calendar-danger-button {
 /* --- Profile / Werdegang window --- */
 .profile-window-shell {
     color: #0f172a;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }
 
 .profile-window-shell .profile-window-content {
@@ -10012,6 +10016,10 @@ html.dark .calendar-danger-button {
 
 html.dark .profile-window-shell {
     color: var(--dark-text);
+    background-color: #242830 !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }
 
 html.dark .profile-app-header,
