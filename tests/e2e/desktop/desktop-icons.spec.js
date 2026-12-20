@@ -44,4 +44,28 @@ test.describe('Desktop Icons - Basic', () => {
         const anyModal = page.locator('.modal.multi-window:not(.hidden)').first();
         await expect(anyModal).toBeVisible();
     });
+
+    test('projects shortcut opens Finder in GitHub projects view', async ({ page, baseURL }) => {
+        await gotoHome(page, baseURL);
+
+        const projectsIcon = page.locator(
+            '#desktop-icons .desktop-icon-button[data-item-id="projects"]'
+        );
+        await expect(projectsIcon).toBeVisible();
+        await projectsIcon.dblclick();
+
+        await page.waitForFunction(() => {
+            const wins = window.WindowRegistry?.getAllWindows?.('finder') || [];
+            const win = wins[wins.length - 1];
+            const tabs = win?.tabs;
+            const activeTab =
+                (win?.activeTabId && tabs?.get?.(win.activeTabId)) ||
+                tabs?.values?.().next?.().value;
+            return activeTab?.source === 'github';
+        });
+
+        const finderWindow = page.locator('.multi-window[id^="window-finder-"]').last();
+        await expect(finderWindow).toBeVisible();
+        await expect(page.locator('#projects-modal')).toHaveClass(/hidden/);
+    });
 });
