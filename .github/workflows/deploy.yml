@@ -81,6 +81,7 @@ jobs:
                   cp -a src/css .pages-dist/src/
                   mkdir -p .pages-dist/js
                   cp -a js/app.bundle.js .pages-dist/js/
+                  cp -a js/app.bundle.css .pages-dist/js/
                   if [ -f js/app.bundle.js.gz ]; then
                     cp -a js/app.bundle.js.gz .pages-dist/js/
                   fi
@@ -102,6 +103,7 @@ jobs:
                   test -f .pages-dist/dist/output.css
                   test -f .pages-dist/src/css/style.css
                   test -f .pages-dist/js/app.bundle.js
+                  test -f .pages-dist/js/app.bundle.css
 
             # Upload all files needed for Pages to serve
             # We upload everything, but with explicit exclusions for unnecessary files
