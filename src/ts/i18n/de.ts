@@ -286,8 +286,6 @@ export const de = {
             pitch: '4+ Jahre Berufserfahrung in der Entwicklung und Modernisierung von .NET-Anwendungen. Schwerpunkte: C#, WPF, SQL Server und Azure Functions.',
             locationLabel: 'Wohnort',
             locationValue: 'Goch',
-            statusLabel: 'Aktuell',
-            statusValue: 'IBB-Weiterbildung „Grundlagen der Softwareentwicklung“',
             focusLabel: 'Fokus',
             focusValue: '.NET / Azure / Backend',
             jobLabel: 'Beruf',

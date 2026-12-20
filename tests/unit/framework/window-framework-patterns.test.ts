@@ -64,7 +64,7 @@ describe('window framework patterns', () => {
         expect(
             aboutContent.querySelector('[data-i18n="modals.about.role"]')?.textContent
         ).toContain('Softwareentwickler');
-        expect(aboutContent.querySelectorAll('.about-fact-row')).toHaveLength(3);
+        expect(aboutContent.querySelectorAll('.about-fact-row')).toHaveLength(2);
         expect(
             aboutContent.querySelector<HTMLButtonElement>('.about-action-button--primary')
                 ?.textContent

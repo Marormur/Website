@@ -285,8 +285,6 @@ export const en = {
             pitch: '4+ years of experience building and modernizing .NET applications. Focus: C#, WPF, SQL Server, and Azure Functions.',
             locationLabel: 'Location',
             locationValue: 'Goch',
-            statusLabel: 'Current',
-            statusValue: 'IBB course “Fundamentals of Software Development”',
             focusLabel: 'Focus',
             focusValue: '.NET / Azure / Backend',
             jobLabel: 'Occupation',

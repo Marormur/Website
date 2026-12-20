@@ -45,16 +45,6 @@ export function buildAboutWindowContentVNode(): VNode {
             h(
                 'p',
                 { className: 'about-fact-row', role: 'listitem' },
-                h('strong', { 'data-i18n': 'modals.about.statusLabel' }, 'Aktuell'),
-                h(
-                    'span',
-                    { 'data-i18n': 'modals.about.statusValue' },
-                    'IBB-Weiterbildung „Grundlagen der Softwareentwicklung“'
-                )
-            ),
-            h(
-                'p',
-                { className: 'about-fact-row', role: 'listitem' },
                 h('strong', { 'data-i18n': 'modals.about.focusLabel' }, 'Fokus'),
                 h('span', { 'data-i18n': 'modals.about.focusValue' }, '.NET / Azure / Backend')
             )
