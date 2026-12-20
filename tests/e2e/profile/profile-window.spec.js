@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const {
     gotoHome,
+    waitForAppReady,
     dismissWelcomeDialogIfPresent,
     openAboutWindow,
     openSettingsWindow,
@@ -9,6 +10,7 @@ const {
 test.describe('Profile window', () => {
     test.beforeEach(async ({ page, baseURL }) => {
         await gotoHome(page, baseURL);
+        await waitForAppReady(page);
         await dismissWelcomeDialogIfPresent(page);
         await page.evaluate(() => {
             localStorage.setItem('languagePreference', 'de');
@@ -79,5 +81,26 @@ test.describe('Profile window', () => {
         );
 
         await page.evaluate(() => window.appI18n?.setLanguagePreference?.('de'));
+    });
+
+    test('does not duplicate the Finder entry in Launchpad after opening Profile', async ({
+        page,
+    }) => {
+        await page.evaluate(() => window.ProfileWindow?.focusOrCreate?.());
+        await page.waitForSelector('.profile-window-shell', { state: 'visible', timeout: 5000 });
+
+        await page.evaluate(() => window.WindowManager?.open?.('launchpad-modal'));
+        await page.waitForSelector('#launchpad-apps-grid button', { timeout: 5000 });
+
+        const labels = await page.evaluate(() =>
+            Array.from(document.querySelectorAll('#launchpad-apps-grid button'))
+                .map(button => (button.textContent || '').trim())
+                .filter(Boolean)
+        );
+
+        // Finder is labeled "Sucher" in German and "Finder" in English locales.
+        const finderEntries = labels.filter(label => label === 'Sucher' || label === 'Finder');
+        expect(finderEntries).toHaveLength(1);
+        expect(labels.filter(label => label === 'Profil')).toHaveLength(1);
     });
 });

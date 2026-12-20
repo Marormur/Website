@@ -1634,6 +1634,7 @@ export class BaseWindow {
             calendar: { programKey: 'programs.calendar', icon: WINDOW_ICONS.calendar },
             settings: { programKey: 'programs.settings', icon: WINDOW_ICONS.settings },
             about: { programKey: 'programs.about', icon: WINDOW_ICONS.profile },
+            profile: { programKey: 'programs.profile', icon: WINDOW_ICONS.profile },
         };
         const meta = map[this.type] || {
             programKey: 'programs.default',
@@ -1647,9 +1648,7 @@ export class BaseWindow {
                 programKey: meta.programKey,
                 icon: meta.icon,
                 closeButtonId: null,
-                metadata: {
-                    /* dynamic multi-window */
-                },
+                metadata: {/* dynamic multi-window */},
             });
             if (typeof WM.setDialogInstance === 'function') {
                 WM.setDialogInstance(this.id, {
