@@ -32,6 +32,12 @@ async function analyzeBundle() {
             minify: true,
             metafile: true,
             logLevel: 'silent',
+            // Gleiche Loader wie scripts/build-esbuild.mjs: Monaco importiert Fonts (codicon.ttf)
+            loader: {
+                '.ttf': 'file',
+                '.woff': 'file',
+                '.woff2': 'file',
+            },
         });
 
         if (result.metafile) {

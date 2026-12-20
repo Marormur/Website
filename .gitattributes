@@ -6,6 +6,8 @@
 *.sh text eol=lf
 *.bash text eol=lf
 *.zsh text eol=lf
+# Husky hooks are executed by Git's sh; CRLF would corrupt the commands
+.husky/* text eol=lf
 *.css text eol=lf charset=utf-8
 *.js text eol=lf charset=utf-8
 *.html text eol=lf charset=utf-8

@@ -104,7 +104,13 @@
     {
       "label": "E2E: Test (Bundle Mode - Quick)",
       "type": "shell",
-      "command": "USE_BUNDLE=1 MOCK_GITHUB=1 npm run test:e2e:quick",
+      "command": "npm run test:e2e:quick",
+      "options": {
+        "env": {
+          "USE_BUNDLE": "1",
+          "MOCK_GITHUB": "1"
+        }
+      },
       "problemMatcher": [],
       "group": {
         "kind": "test"
@@ -117,7 +123,13 @@
     {
       "label": "E2E: Test (Bundle Mode - Full)",
       "type": "shell",
-      "command": "USE_BUNDLE=1 MOCK_GITHUB=1 npm run test:e2e",
+      "command": "npm run test:e2e",
+      "options": {
+        "env": {
+          "USE_BUNDLE": "1",
+          "MOCK_GITHUB": "1"
+        }
+      },
       "problemMatcher": [],
       "group": {
         "kind": "test"
@@ -156,16 +168,8 @@
     {
       "label": "Stop Dev Server",
       "type": "shell",
-      "command": "echo 'Stopping dev server...'",
-      "windows": {
-        "command": "powershell -NoProfile -Command \"Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' -and $_.Path -like '*node.exe*' } | Stop-Process -Force\""
-      },
-      "osx": {
-        "command": "bash -lc 'pids=$(lsof -ti tcp:5173); if [ -n \"$pids\" ]; then kill -9 $pids; else echo \"No server on :5173\"; fi'"
-      },
-      "linux": {
-        "command": "bash -lc 'pids=$(lsof -ti tcp:5173); if [ -n \"$pids\" ]; then kill -9 $pids; else echo \"No server on :5173\"; fi'"
-      },
+      "command": "node scripts/stop-dev-server.js",
+      "problemMatcher": [],
       "presentation": {
         "reveal": "always",
         "panel": "shared"
@@ -277,7 +281,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "^> website@.* dev:bundle$|^node scripts/build-esbuild.mjs",
-          "endsPattern": "^✔️  Built js/app.bundle.js \\(watching\\)"
+          "endsPattern": "Built .*app\\.bundle\\.js.*\\(watching\\)"
         }
       },
       "presentation": {
@@ -307,12 +311,7 @@
     {
       "label": "Clean: All",
       "type": "shell",
-      "command": "powershell",
-      "args": [
-        "-NoProfile",
-        "-Command",
-        "$paths = @('node_modules', 'dist', 'test-results', 'test-output.json', 'playwright-report', 'coverage', '.playwright-mcp'); foreach ($p in $paths) { if (Test-Path $p) { Remove-Item -Recurse -Force $p; Write-Host \"✓ Removed $p\" } else { Write-Host \"⊘ $p not found\" } }"
-      ],
+      "command": "node scripts/clean-all.js",
       "problemMatcher": [],
       "presentation": {
         "reveal": "always",
@@ -332,7 +331,7 @@
     {
       "label": "Quick Check",
       "type": "shell",
-      "command": "npm run typecheck && npm run lint",
+      "command": "npm run check:quick",
       "group": {
         "kind": "build"
       },
@@ -358,7 +357,7 @@
     {
       "label": "Pre-Commit: Simulate",
       "type": "shell",
-      "command": "npx lint-staged --diff",
+      "command": "npx lint-staged --diff=HEAD",
       "problemMatcher": [],
       "presentation": {
         "reveal": "always",
@@ -459,7 +458,7 @@
     {
       "label": "Pre-Commit: Quick Check (turbo)",
       "type": "shell",
-      "command": "npm run turbo:lint && npm run knip",
+      "command": "npm run precommit:quick",
       "problemMatcher": ["$tsc", "$eslint-stylish"],
       "group": {
         "kind": "build"
@@ -472,7 +471,7 @@
     {
       "label": "Quality Check: Full (knip + turbo)",
       "type": "shell",
-      "command": "npm run turbo:lint && npm run knip && npm run bundle:analyze",
+      "command": "npm run quality:full",
       "problemMatcher": [],
       "group": {
         "kind": "build"
@@ -485,10 +484,9 @@
     {
       "type": "npm",
       "script": "lint:fix",
-      "problemMatcher": ["$tsc-watch"],
+      "problemMatcher": ["$eslint-stylish"],
       "label": "npm: lint:fix",
-      "detail": "eslint --fix \"src/ts/**/*.ts\"",
-      "isBackground": true
+      "detail": "eslint --fix \"src/ts/**/*.ts\""
     }
   ]
 }

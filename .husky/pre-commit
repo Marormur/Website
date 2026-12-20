@@ -1,2 +1,4 @@
 # Auto-fix & format only staged files
-npx lint-staged
+# Call the JS entry directly: `npx` is a bash script on Windows and fails when
+# Git's MSYS sh resolves `bash` to the WSL stub (no distro installed).
+node node_modules/lint-staged/bin/lint-staged.js

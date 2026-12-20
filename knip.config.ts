@@ -42,5 +42,8 @@ export default {
         'knip',
         '@lhci/cli',
         'esbuild-bundle-analyzer',
+
+        // Wird in scripts/build-esbuild.mjs über Pfad-Strings (Monaco-Worker) referenziert
+        'monaco-editor',
     ],
 } as KnipConfig;
