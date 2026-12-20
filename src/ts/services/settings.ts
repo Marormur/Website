@@ -571,19 +571,22 @@ logger.debug('APP', 'Settings Module loaded');
                                 <p class="settings-device-subtitle">März 1999</p>
                             </div>
 
-                            <div class="settings-info-card">
-                                <div class="settings-info-row">
-                                    <span class="settings-info-key" data-i18n="settingsPage.general.focusLabel">Schwerpunkt</span>
-                                    <span class="settings-info-value" data-i18n="settingsPage.general.focusValue">C# im Beruf, privat etwas Web-Entwicklung und C++ Game Dev</span>
+                            <div class="settings-info-card settings-profile-card">
+                                <div class="settings-info-row settings-info-row--stack-sm">
+                                    <span class="settings-info-key" data-i18n="settingsPage.general.profileTitle">Profil &amp; Werdegang</span>
+                                    <span class="settings-info-value settings-info-value--multiline" data-i18n="settingsPage.general.profileDescription">
+                                        Positionierung, Berufserfahrung, Ausbildung und Projekte im Profilfenster.
+                                    </span>
                                 </div>
-                                <div class="settings-info-row">
-                                    <span class="settings-info-key" data-i18n="settingsPage.general.locationLabel">Wohnort</span>
-                                    <span class="settings-info-value" data-i18n="settingsPage.general.locationValue">Deutschland</span>
-                                </div>
-                                <div class="settings-info-row">
-                                    <span class="settings-info-key" data-i18n="settingsPage.general.jobLabel">Beruf</span>
-                                    <span class="settings-info-value" data-i18n="settingsPage.general.jobValue">Softwareentwickler</span>
-                                </div>
+                                <button
+                                    type="button"
+                                    class="settings-profile-button"
+                                    data-action="openWindow"
+                                    data-window-id="profile-modal"
+                                    data-i18n="settingsPage.general.openProfile"
+                                >
+                                    Profil öffnen
+                                </button>
                             </div>
 
                             <h4 class="settings-info-group-title">Website Version</h4>

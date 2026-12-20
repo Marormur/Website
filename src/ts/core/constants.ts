@@ -48,6 +48,7 @@ export const WINDOW_POSITIONS_KEY = 'windowPositions';
 export const MODAL_IDS = [
     'projects-modal',
     'about-modal',
+    'profile-modal',
     'settings-modal',
     'text-modal',
     'image-modal',

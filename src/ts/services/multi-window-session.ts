@@ -13,6 +13,7 @@ import { FinderWindow } from '../apps/finder/finder-window.js';
 import { PreviewWindow } from '../apps/preview/preview-window.js';
 import { PhotosWindow } from '../apps/photos/photos-window.js';
 import { AboutWindow } from '../apps/about/about-window.js';
+import { ProfileWindow } from '../apps/profile/profile-window.js';
 import { SettingsWindow } from '../apps/settings/settings-window.js';
 import { CalendarWindow } from '../apps/calendar/calendar-window.js';
 import {
@@ -687,6 +688,9 @@ class MultiWindowSessionManager {
 
             case 'about':
                 return new AboutWindow(config);
+
+            case 'profile':
+                return new ProfileWindow(config);
 
             case 'settings':
                 return new SettingsWindow(config);

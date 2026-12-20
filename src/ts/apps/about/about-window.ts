@@ -1,6 +1,5 @@
 import { BaseWindow, type WindowConfig } from '../../windows/base-window.js';
 import { createElement, h, type VNode } from '../../core/vdom.js';
-import { Button } from '../../framework/controls/button.js';
 import {
     focusOrCreateWindowByType,
     showAndRegisterWindow,
@@ -24,7 +23,16 @@ export function buildAboutWindowContentVNode(): VNode {
             })
         ),
         h('h3', { className: 'about-person-name' }, 'Marvin Temmen'),
-        h('p', { className: 'about-person-meta', 'data-i18n': 'modals.about.birth' }, 'März 1999'),
+        h(
+            'p',
+            { className: 'about-role', 'data-i18n': 'modals.about.role' },
+            'Softwareentwickler – .NET / Backend / Cloud'
+        ),
+        h(
+            'p',
+            { className: 'about-pitch', 'data-i18n': 'modals.about.pitch' },
+            '4+ Jahre Berufserfahrung in der Entwicklung und Modernisierung von .NET-Anwendungen. Schwerpunkte: C#, WPF, SQL Server und Azure Functions.'
+        ),
         h(
             'div',
             { className: 'about-facts', role: 'list' },
@@ -32,22 +40,59 @@ export function buildAboutWindowContentVNode(): VNode {
                 'p',
                 { className: 'about-fact-row', role: 'listitem' },
                 h('strong', { 'data-i18n': 'modals.about.locationLabel' }, 'Wohnort'),
-                h('span', { 'data-i18n': 'modals.about.locationValue' }, 'Deutschland')
+                h('span', { 'data-i18n': 'modals.about.locationValue' }, 'Goch')
             ),
             h(
                 'p',
                 { className: 'about-fact-row', role: 'listitem' },
-                h('strong', { 'data-i18n': 'modals.about.jobLabel' }, 'Beruf'),
-                h('span', { 'data-i18n': 'modals.about.jobValue' }, 'Softwareentwickler')
+                h('strong', { 'data-i18n': 'modals.about.statusLabel' }, 'Aktuell'),
+                h(
+                    'span',
+                    { 'data-i18n': 'modals.about.statusValue' },
+                    'IBB-Weiterbildung „Grundlagen der Softwareentwicklung“'
+                )
+            ),
+            h(
+                'p',
+                { className: 'about-fact-row', role: 'listitem' },
+                h('strong', { 'data-i18n': 'modals.about.focusLabel' }, 'Fokus'),
+                h('span', { 'data-i18n': 'modals.about.focusValue' }, '.NET / Azure / Backend')
             )
         ),
-        new Button({
-            label: h('span', { 'data-i18n': 'modals.about.moreButton' }, 'Mehr Infos …'),
-            variant: 'ghost',
-            className: 'about-more-button',
-            'data-action': 'openWindow',
-            'data-window-id': 'settings-modal',
-        }).render(),
+        h(
+            'div',
+            { className: 'about-actions' },
+            h(
+                'button',
+                {
+                    type: 'button',
+                    className: 'about-action-button about-action-button--primary',
+                    'data-i18n': 'modals.about.profileButton',
+                    onclick: () => window.ProfileWindow?.focusOrCreate?.(),
+                },
+                'Profil ansehen'
+            ),
+            h(
+                'button',
+                {
+                    type: 'button',
+                    className: 'about-action-button',
+                    'data-i18n': 'modals.about.projectsButton',
+                    onclick: () =>
+                        window.ProfileWindow?.focusOrCreate?.({ initialSection: 'projects' }),
+                },
+                'Projekte'
+            ),
+            h(
+                'a',
+                {
+                    className: 'about-action-button',
+                    href: 'mailto:mail@marvintemmen.de',
+                    'data-i18n': 'modals.about.contactButton',
+                },
+                'Kontakt'
+            )
+        ),
         h(
             'p',
             { className: 'about-copyright' },

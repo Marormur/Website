@@ -68,6 +68,7 @@ import { PreviewWindow as __PreviewWindow__ } from '../apps/preview/preview-wind
 import { PhotosWindow as __PhotosWindow__ } from '../apps/photos/photos-window'; // Photos window (BaseWindow subclass)
 import { CalendarWindow as __CalendarWindow__ } from '../apps/calendar/calendar-window'; // Calendar window (BaseWindow subclass)
 import { AboutWindow as __AboutWindow__ } from '../apps/about/about-window'; // About window (BaseWindow subclass)
+import { ProfileWindow as __ProfileWindow__ } from '../apps/profile/profile-window'; // Profile window (BaseWindow subclass)
 import '../apps/settings/settings-window'; // Settings window (BaseWindow subclass) - sets window.SettingsWindow
 import { SettingsWindow as __SettingsWindow__ } from '../apps/settings/settings-window'; // Settings window (BaseWindow subclass)
 
@@ -130,6 +131,7 @@ try {
     if (!w.PhotosWindow) w.PhotosWindow = __PhotosWindow__;
     if (!w.CalendarWindow) w.CalendarWindow = __CalendarWindow__;
     if (!w.AboutWindow) w.AboutWindow = __AboutWindow__;
+    if (!w.ProfileWindow) w.ProfileWindow = __ProfileWindow__;
     if (!w.SettingsWindow) w.SettingsWindow = __SettingsWindow__;
 } catch {
     /* ignore */
@@ -144,6 +146,7 @@ try {
         PhotosWindow: !!w.PhotosWindow,
         CalendarWindow: !!w.CalendarWindow,
         AboutWindow: !!w.AboutWindow,
+        ProfileWindow: !!w.ProfileWindow,
         SettingsWindow: !!w.SettingsWindow,
         WindowRegistry: !!w.WindowRegistry,
         ActionBus: !!w.ActionBus,

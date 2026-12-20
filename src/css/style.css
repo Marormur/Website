@@ -9782,3 +9782,452 @@ html.dark .calendar-danger-button {
         color: ButtonText;
     }
 }
+
+/* --- Profile / Werdegang window --- */
+.profile-window-shell {
+    color: #0f172a;
+}
+
+.profile-window-shell .profile-window-content {
+    height: 100%;
+    min-height: 0;
+}
+
+.profile-app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.profile-app-header {
+    padding: 18px 24px 12px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.profile-app-title {
+    margin: 0;
+    font-size: 1.35rem;
+    line-height: 1.15;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.profile-app-subtitle {
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+    color: rgba(71, 85, 105, 0.88);
+}
+
+.profile-tabs {
+    display: flex;
+    gap: 2px;
+    padding: 10px 18px 0;
+    overflow-x: auto;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.profile-tab-button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    padding: 8px 11px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: rgba(71, 85, 105, 0.86);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.profile-tab-button:hover {
+    color: #1d4ed8;
+}
+
+.profile-tab-button[aria-selected='true'] {
+    color: #1d4ed8;
+    border-bottom-color: #2563eb;
+}
+
+.profile-tab-button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+}
+
+.profile-panels {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 18px 24px 24px;
+}
+
+.profile-panel h2 {
+    margin: 0 0 12px;
+    font-size: 1.08rem;
+    line-height: 1.25;
+    font-weight: 700;
+}
+
+.profile-section-heading h2 {
+    margin-bottom: 2px;
+}
+
+.profile-intro {
+    margin: 0 0 12px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #1d4ed8;
+}
+
+.profile-pitch {
+    margin: 0 0 16px;
+    font-size: 0.88rem;
+    line-height: 1.55;
+}
+
+.profile-facts-grid,
+.profile-skill-list {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 18px;
+}
+
+.profile-fact {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 14px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.1);
+}
+
+.profile-fact dt {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: rgba(71, 85, 105, 0.9);
+}
+
+.profile-fact dd {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.profile-skill-list .profile-fact {
+    grid-template-columns: 190px minmax(0, 1fr);
+}
+
+.profile-card {
+    margin: 0 0 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(148, 163, 184, 0.1);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.profile-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.profile-card h3 {
+    margin: 0 0 4px;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    font-weight: 700;
+}
+
+.profile-date {
+    font-size: 0.73rem;
+    color: rgba(71, 85, 105, 0.86);
+    white-space: nowrap;
+}
+
+.profile-org {
+    margin: 2px 0 8px;
+    font-size: 0.79rem;
+    line-height: 1.4;
+    color: rgba(71, 85, 105, 0.9);
+}
+
+.profile-list {
+    display: grid;
+    gap: 4px;
+    margin: 6px 0 0;
+    padding-left: 1.15rem;
+    font-size: 0.81rem;
+    line-height: 1.45;
+}
+
+.profile-soft-skills {
+    margin-top: 4px;
+}
+
+.profile-external-link {
+    font-size: 0.75rem;
+    color: #1d4ed8;
+    word-break: break-all;
+}
+
+.profile-contact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.profile-contact-card {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(148, 163, 184, 0.1);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    color: inherit;
+    text-decoration: none;
+}
+
+.profile-contact-card:hover {
+    background: rgba(37, 99, 235, 0.08);
+    border-color: rgba(37, 99, 235, 0.3);
+}
+
+.profile-contact-card:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.profile-contact-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: rgba(71, 85, 105, 0.9);
+}
+
+.profile-contact-card strong {
+    font-size: 0.8rem;
+    word-break: break-word;
+}
+
+html.dark .profile-window-shell {
+    color: var(--dark-text);
+}
+
+html.dark .profile-app-header,
+html.dark .profile-tabs {
+    border-bottom-color: rgba(148, 163, 184, 0.2);
+}
+
+html.dark .profile-app-subtitle,
+html.dark .profile-org,
+html.dark .profile-date,
+html.dark .profile-fact dt,
+html.dark .profile-contact-label {
+    color: rgba(209, 213, 219, 0.72);
+}
+
+html.dark .profile-tab-button {
+    color: rgba(209, 213, 219, 0.74);
+}
+
+html.dark .profile-tab-button:hover,
+html.dark .profile-tab-button[aria-selected='true'],
+html.dark .profile-intro {
+    color: #93c5fd;
+}
+
+html.dark .profile-tab-button[aria-selected='true'] {
+    border-bottom-color: #60a5fa;
+}
+
+html.dark .profile-fact,
+html.dark .profile-card,
+html.dark .profile-contact-card {
+    background: rgba(148, 163, 184, 0.12);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+html.dark .profile-external-link {
+    color: #93c5fd;
+}
+
+/* About window additions */
+.about-window .about-role {
+    margin: 4px 0 8px;
+    text-align: center;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1d4ed8;
+}
+
+.about-window .about-pitch {
+    margin: 0 8px 14px;
+    text-align: center;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: rgba(71, 85, 105, 0.88);
+}
+
+.about-window .about-facts {
+    display: grid;
+    gap: 4px;
+    width: min(300px, 100%);
+}
+
+.about-window .about-fact-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+}
+
+.about-window .about-fact-row strong {
+    display: block;
+    padding-right: 0;
+    text-align: left;
+}
+
+.about-window .about-fact-row span {
+    display: block;
+    white-space: normal;
+    text-align: right;
+}
+
+.about-window .about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 2px;
+}
+
+.about-action-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 11px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.08);
+    color: rgba(15, 23, 42, 0.78);
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background-color 0.18s ease,
+        transform 0.18s ease,
+        color 0.18s ease;
+}
+
+.about-action-button:hover {
+    background: rgba(15, 23, 42, 0.16);
+    color: rgba(15, 23, 42, 0.9);
+    transform: translateY(-1px);
+}
+
+.about-action-button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+.about-action-button--primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+}
+
+.about-action-button--primary:hover {
+    background: #1d4ed8;
+    color: #fff;
+}
+
+html.dark .about-window .about-role {
+    color: #93c5fd;
+}
+
+html.dark .about-window .about-pitch {
+    color: rgba(209, 213, 219, 0.7);
+}
+
+html.dark .about-action-button {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.09);
+    color: rgba(229, 231, 235, 0.9);
+}
+
+html.dark .about-action-button:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #f9fafb;
+}
+
+html.dark .about-action-button--primary {
+    background: #3b82f6;
+    border-color: #3b82f6;
+    color: #fff;
+}
+
+.settings-profile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.settings-profile-button {
+    padding: 7px 14px;
+    border: 1px solid rgba(37, 99, 235, 0.3);
+    border-radius: 9px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.settings-profile-button:hover {
+    background: #1d4ed8;
+}
+
+.settings-profile-button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+html.dark .settings-profile-button {
+    background: #3b82f6;
+    border-color: #3b82f6;
+}
+
+/* About fact rows need to override the legacy table-cell nowrap rule. */
+:is(#about-modal, .about-window-shell) .about-facts {
+    display: grid;
+    gap: 4px;
+    width: min(300px, 100%);
+    max-width: 100%;
+}
+
+:is(#about-modal, .about-window-shell) .about-fact-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    text-align: left;
+}
+
+:is(#about-modal, .about-window-shell) .about-fact-row strong {
+    display: block;
+    white-space: nowrap;
+    padding-right: 0;
+    text-align: left;
+}
+
+:is(#about-modal, .about-window-shell) .about-fact-row span {
+    display: block;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+}

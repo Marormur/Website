@@ -62,14 +62,18 @@ describe('window framework patterns', () => {
 
         expect(aboutContent.querySelector('.about-hero-image')).not.toBeNull();
         expect(
-            aboutContent.querySelector('[data-i18n="modals.about.birth"]')?.textContent
-        ).toBe('März 1999');
-        expect(aboutContent.querySelectorAll('.about-fact-row')).toHaveLength(2);
+            aboutContent.querySelector('[data-i18n="modals.about.role"]')?.textContent
+        ).toContain('Softwareentwickler');
+        expect(aboutContent.querySelectorAll('.about-fact-row')).toHaveLength(3);
         expect(
-            aboutContent.querySelector<HTMLButtonElement>('.about-more-button')?.getAttribute(
-                'data-window-id'
-            )
-        ).toBe('settings-modal');
+            aboutContent.querySelector<HTMLButtonElement>('.about-action-button--primary')
+                ?.textContent
+        ).toBe('Profil ansehen');
+        expect(
+            aboutContent
+                .querySelector<HTMLAnchorElement>('a.about-action-button')
+                ?.getAttribute('href')
+        ).toBe('mailto:mail@marvintemmen.de');
     });
 
     it('only destroys the active settings mount owned by the window', () => {
