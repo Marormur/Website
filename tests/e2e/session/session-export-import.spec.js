@@ -160,8 +160,8 @@ test.describe('Session Export/Import', () => {
 
     test('should preserve instance state during export/import', async ({ page }) => {
         await createTerminalTabs(page, 1, {
-            cwd: '/home/test',
-            commands: ['ls', 'cd /home/test', 'pwd'],
+            cwd: '/Users/marvin/Documents',
+            commands: ['ls', 'cd /Users/marvin/Documents', 'pwd'],
         });
 
         // Export session
@@ -196,8 +196,8 @@ test.describe('Session Export/Import', () => {
 
         expect(restoredState).toBeTruthy();
         if (!restoredState) return;
-        expect(restoredState.currentPath).toBe('/home/test');
-        expect(restoredState.commandHistory).toEqual(['ls', 'cd /home/test', 'pwd']);
+        expect(restoredState.currentPath).toBe('/Users/marvin/Documents');
+        expect(restoredState.commandHistory).toEqual(['ls', 'cd /Users/marvin/Documents', 'pwd']);
     });
 
     test('should handle menu-triggered export', async ({ page }) => {

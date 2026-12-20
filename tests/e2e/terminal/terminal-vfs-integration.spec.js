@@ -270,7 +270,7 @@ test.describe('Terminal VirtualFS Integration', () => {
         expect(terminalRestored).not.toBeNull();
     });
 
-    test('legacy path migration: Computer/Home → /home/marvin', async ({ browser }) => {
+    test('legacy path migration: Computer/Home → /Users/marvin', async ({ browser }) => {
         // Create a fresh context with legacy session already in localStorage
         const context = await browser.newContext();
 
@@ -314,7 +314,7 @@ test.describe('Terminal VirtualFS Integration', () => {
             return win?.activeSession?.vfsCwd || null;
         });
 
-        expect(migratedCwd).toBe('/home/marvin/Documents');
+        expect(migratedCwd).toBe('/Users/marvin/Documents');
 
         await context.close();
     });

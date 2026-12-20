@@ -4,7 +4,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
-const { waitForAppReady } = require('../utils');
+const { waitForAppReady, dismissWelcomeDialogIfPresent } = require('../utils');
 
 const MODERN_WINDOW_TYPES_BY_LEGACY_ID = {
     'about-modal': 'about',
@@ -17,64 +17,14 @@ const MODERN_WINDOW_TYPES_BY_LEGACY_ID = {
  * actionability/visibility checks for target windows.
  */
 async function dismissWelcomeOverlayIfPresent(page) {
-    const continueButton = page.getByRole('button', { name: /Fortfahren/i });
+    // Use the shared helper: it targets the welcome dialog's Continue button in both
+    // languages and never clicks an unrelated window's close button.
+    await dismissWelcomeDialogIfPresent(page);
+}
 
-    if ((await continueButton.count()) > 0) {
-        await continueButton
-            .first()
-            .click({ timeout: 2000 })
-            .catch(() => {});
-    }
-
-    const closeButton = page.getByRole('button', {
-        name: /Fenster schließen|Schließen|×/i,
-    });
-
-    if ((await closeButton.count()) > 0) {
-        await closeButton
-            .first()
-            .click({ timeout: 1500 })
-            .catch(() => {});
-    }
-
-    const portfolioDialog = page
-        .locator('[role="dialog"], .modal')
-        .filter({ hasText: /Marvin Temmen|Marvins Portfolio|More details/i })
-        .first();
-
-    if ((await portfolioDialog.count()) > 0) {
-        const localClose = portfolioDialog.locator('button').first();
-        if ((await localClose.count()) > 0) {
-            await localClose.click({ timeout: 1500 }).catch(() => {});
-        }
-    }
-
+async function waitForRestoreDone(page) {
     await page
-        .waitForFunction(
-            () => {
-                const candidates = Array.from(document.querySelectorAll('[role="dialog"], .modal'));
-                const isVisible = el => {
-                    const style = window.getComputedStyle(el);
-                    const rect = el.getBoundingClientRect();
-                    return (
-                        !el.classList.contains('hidden') &&
-                        style.display !== 'none' &&
-                        style.visibility !== 'hidden' &&
-                        rect.width > 0 &&
-                        rect.height > 0
-                    );
-                };
-
-                return !candidates.some(el => {
-                    const txt = (el.textContent || '').toLowerCase();
-                    return (
-                        (txt.includes('marvins portfolio') || txt.includes('marvin temmen')) &&
-                        isVisible(el)
-                    );
-                });
-            },
-            { timeout: 1500 }
-        )
+        .waitForFunction(() => window.__SESSION_RESTORE_DONE === true, { timeout: 15000 })
         .catch(() => {});
 }
 
@@ -190,6 +140,7 @@ test.describe('Window Focus Restoration', () => {
 
         await page.reload();
         await waitForAppReady(page);
+        await waitForRestoreDone(page);
         await dismissWelcomeOverlayIfPresent(page);
     });
 
@@ -520,6 +471,7 @@ test.describe('Window Focus Restoration', () => {
 
         await page.reload();
         await waitForAppReady(page);
+        await waitForRestoreDone(page);
         await dismissWelcomeOverlayIfPresent(page);
 
         await page.waitForFunction(() => window.__SESSION_RESTORED === true, { timeout: 10000 });

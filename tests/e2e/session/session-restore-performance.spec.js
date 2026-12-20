@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { waitForAppReady, waitForSessionSaved } from '../utils.js';
+import { waitForAppReady, waitForSessionSaved, dismissWelcomeDialogIfPresent } from '../utils.js';
 
 async function enablePerfMonitor(page) {
     await page.evaluate(() => {
@@ -131,6 +131,10 @@ test.describe('Session Restore Performance', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');
         await waitForAppReady(page);
+        await page
+            .waitForFunction(() => window.__SESSION_RESTORE_DONE === true, { timeout: 15000 })
+            .catch(() => {});
+        await dismissWelcomeDialogIfPresent(page);
         await resetSessionState(page);
     });
 

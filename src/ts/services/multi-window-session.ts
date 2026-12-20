@@ -739,41 +739,41 @@ class MultiWindowSessionManager {
     }
 
     /**
-     * Migrate legacy path formats (Computer/Home → /home/marvin)
+     * Migrate legacy path formats (Computer/Home → /Users/marvin)
      * Only migrates string paths. Returns default for non-string or empty values.
      */
     private migrateLegacyPath(path: string | undefined | null): string {
         // Type guard: Only migrate strings. Skip arrays, objects, etc.
-        if (!path || typeof path !== 'string') return '/home/marvin';
+        if (!path || typeof path !== 'string') return '/Users/marvin';
 
         // Already in new format
         if (path.startsWith('/')) return path;
 
-        // Computer/Home → /home/marvin
+        // Computer/Home → /Users/marvin
         if (path === 'Computer' || path === '~') {
-            return '/home/marvin';
+            return '/Users/marvin';
         }
 
         if (path.startsWith('Computer/Home')) {
-            // Computer/Home → /home/marvin
-            // Computer/Home/Documents → /home/marvin/Documents
+            // Computer/Home → /Users/marvin
+            // Computer/Home/Documents → /Users/marvin/Documents
             const subPath = path.slice('Computer/Home'.length);
-            return subPath ? `/home/marvin${subPath}` : '/home/marvin';
+            return subPath ? `/Users/marvin${subPath}` : '/Users/marvin';
         }
 
         if (path.startsWith('Computer/')) {
-            // Computer/Documents → /home/marvin/Documents
+            // Computer/Documents → /Users/marvin/Documents
             const subPath = path.slice('Computer/'.length);
-            return `/home/marvin/${subPath}`;
+            return `/Users/marvin/${subPath}`;
         }
 
         // Handle tilde expansion
         if (path.startsWith('~/')) {
-            return '/home/marvin/' + path.slice(2);
+            return '/Users/marvin/' + path.slice(2);
         }
 
-        // Relative path - prepend /home/marvin/
-        return `/home/marvin/${path}`;
+        // Relative path - prepend /Users/marvin/
+        return `/Users/marvin/${path}`;
     }
 
     /**

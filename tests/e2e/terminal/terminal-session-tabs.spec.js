@@ -272,8 +272,8 @@ test.describe('Terminal Session Tabs', () => {
             return;
         }
         // Both should start at home
-        expect(cwds[0]).toBe('/home/marvin');
-        expect(cwds[1]).toBe('/home/marvin');
+        expect(cwds[0]).toBe('/Users/marvin');
+        expect(cwds[1]).toBe('/Users/marvin');
     });
 
     // Uses App API instead of keyboard shortcut
