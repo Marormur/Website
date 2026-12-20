@@ -56,6 +56,7 @@ logger.debug('UI', 'Launchpad (TS) loaded');
         // (window-settings-*, window-about-*) are deduplicated against them.
         'programs.settings': 'settings-modal',
         'programs.about': 'about-modal',
+        'programs.profile': 'profile-modal',
     };
 
     let container: HTMLElement | null = null;
@@ -117,7 +118,7 @@ logger.debug('UI', 'Launchpad (TS) loaded');
         ) {
             return 'developer';
         }
-        if (/settings|finder|system|monitor|utility|about|preferences/.test(haystack)) {
+        if (/settings|finder|system|monitor|utility|about|profile|preferences/.test(haystack)) {
             return 'utilities';
         }
         if (/photos|image|camera|design|draw|media|creative/.test(haystack)) {
@@ -263,8 +264,7 @@ logger.debug('UI', 'Launchpad (TS) loaded');
         windowIds.forEach(id => {
             const cfg = WM.getConfig(id);
             const info = WM.getProgramInfo(id) as
-                | { programLabel?: string; icon?: string }
-                | undefined;
+                { programLabel?: string; icon?: string } | undefined;
             // Keep transient windows out of Launchpad, but expose Photos there by design.
             if (cfg && cfg.type === 'transient' && id !== 'image-modal') return;
             if (id === 'launchpad-modal') return; // skip self

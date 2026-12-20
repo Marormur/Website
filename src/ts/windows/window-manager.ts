@@ -116,6 +116,7 @@ import { resolveProgramIcon, WINDOW_ICONS } from './window-icons.js';
         if (windowId === 'code-editor-modal') return 'code-editor';
         if (windowId === 'settings-modal') return 'settings';
         if (windowId === 'about-modal') return 'about';
+        if (windowId === 'profile-modal') return 'profile';
         return null;
     }
 
@@ -166,6 +167,9 @@ import { resolveProgramIcon, WINDOW_ICONS } from './window-icons.js';
                 window.SettingsWindow?.focusOrCreate?.() || window.SettingsWindow?.create?.();
         } else if (resolvedType === 'about') {
             openedWindow = window.AboutWindow?.focusOrCreate?.() || window.AboutWindow?.create?.();
+        } else if (resolvedType === 'profile') {
+            openedWindow =
+                window.ProfileWindow?.focusOrCreate?.() || window.ProfileWindow?.create?.();
         }
 
         if (!openedWindow) return false;

@@ -368,6 +368,11 @@ declare global {
             create?: (config?: { title?: string }) => unknown;
             focusOrCreate?: (config?: { title?: string }) => unknown;
         };
+        /** ProfileWindow class/factory for creating profile/Werdegang windows. */
+        ProfileWindow?: {
+            create?: (config?: { title?: string; initialSection?: string }) => unknown;
+            focusOrCreate?: (config?: { title?: string; initialSection?: string }) => unknown;
+        };
         /** SettingsWindow class/factory for creating settings windows. */
         SettingsWindow?: {
             create?: (config?: { title?: string }) => unknown;

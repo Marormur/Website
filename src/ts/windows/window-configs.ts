@@ -63,6 +63,13 @@ export const windowConfigurations: WindowConfiguration[] = [
         closeButtonId: 'close-about-modal',
     },
     {
+        id: 'profile-modal',
+        type: 'persistent',
+        programKey: 'programs.profile',
+        icon: WINDOW_ICONS.profile,
+        closeButtonId: null,
+    },
+    {
         id: 'settings-modal',
         type: 'persistent',
         programKey: 'programs.settings',
