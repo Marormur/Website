@@ -3,14 +3,23 @@
 import { translate } from '../services/i18n';
 
 // Access the global API exposed on window (no module export)
+type FinderTabLike = {
+    source?: string;
+    openGithubProjects?: () => void;
+};
+
+type FinderWindowLike = {
+    activeTabId?: string | null;
+    tabs?: Map<string, FinderTabLike>;
+    getState?: () => { currentView?: string };
+};
+
 type WindowWithAPI = {
     API?: {
         window: { open: (id: unknown) => unknown };
     };
     FinderWindow?: {
-        focusOrCreate?: () => {
-            getState?: () => { currentView?: string };
-        };
+        focusOrCreate?: () => FinderWindowLike;
     };
 };
 const API = (window as unknown as WindowWithAPI).API;
@@ -39,16 +48,23 @@ export const DESKTOP_SHORTCUTS: DesktopShortcut[] = [
                 }
             };
 
-            // Öffne Finder und navigiere direkt zu GitHub Projekte
+            // Öffne Finder und navigiere direkt zu GitHub Projekte.
             const finderWindow = windowWithAPI.FinderWindow?.focusOrCreate?.();
-            const finderState = finderWindow?.getState?.();
-            const alreadyInGithub = finderState?.currentView === 'github';
+            const tabs = finderWindow?.tabs;
+            const activeTab =
+                (finderWindow?.activeTabId && tabs?.get(finderWindow.activeTabId)) ||
+                tabs?.values?.().next?.().value;
 
             // Preserve the currently open GitHub folder when the user is
             // already inside GitHub projects and only wants to refocus Finder.
-            if (!alreadyInGithub) {
-                executeAction('finder:switchView', { finderView: 'github' });
+            if (activeTab?.source === 'github') return;
+            if (typeof activeTab?.openGithubProjects === 'function') {
+                activeTab.openGithubProjects();
+                return;
             }
+
+            // Fallback for legacy Finder implementations without tab API.
+            executeAction('finder:switchView', { finderView: 'github' });
         },
     },
     // {

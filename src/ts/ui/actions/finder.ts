@@ -21,7 +21,11 @@ type FinderWindowLike = {
 };
 
 type FinderTabLike = {
+    source?: string;
     navigateUp?: () => void;
+    goRoot?: () => void;
+    navigateToPath?: (parts: string[]) => void;
+    openGithubProjects?: () => void;
 };
 
 type WindowRegistryLike = {
@@ -45,8 +49,7 @@ function ensureFinderWindow(): FinderWindowLike | null {
     if (existing) return existing;
 
     const finderWindow = window.FinderWindow as
-        | { focusOrCreate?: () => FinderWindowLike }
-        | undefined;
+        { focusOrCreate?: () => FinderWindowLike } | undefined;
     return finderWindow?.focusOrCreate?.() || getActiveFinderWindow();
 }
 
@@ -68,6 +71,11 @@ export function getFinderActions(): ActionMap {
 
         'finder:goRoot': () => {
             const finderWindow = ensureFinderWindow();
+            const activeTab = getActiveFinderTab(finderWindow);
+            if (activeTab?.goRoot) {
+                activeTab.goRoot();
+                return;
+            }
             const view = finderWindow?.getState?.()?.currentView;
             finderWindow?.navigateTo?.([], view || undefined);
         },
@@ -78,8 +86,15 @@ export function getFinderActions(): ActionMap {
                 logger.warn('UI', 'finder:switchView: missing finderView');
                 return;
             }
-            const finderWindow = ensureFinderWindow();
-            finderWindow?.navigateTo?.([], view as string);
+            const activeTab = getActiveFinderTab(ensureFinderWindow());
+            if (view === 'github') {
+                activeTab?.openGithubProjects?.();
+                return;
+            }
+            if (activeTab) {
+                activeTab.source = view as string;
+                activeTab.goRoot?.();
+            }
         },
 
         'finder:setViewMode': (params: Params) => {
@@ -103,6 +118,11 @@ export function getFinderActions(): ActionMap {
         'finder:navigateToPath': (params: Params) => {
             const raw = params.path || '';
             const parts = typeof raw === 'string' && raw.length ? raw.split('/') : [];
+            const activeTab = getActiveFinderTab(ensureFinderWindow());
+            if (activeTab?.navigateToPath) {
+                activeTab.navigateToPath(parts);
+                return;
+            }
             ensureFinderWindow()?.navigateTo?.(parts);
         },
 
