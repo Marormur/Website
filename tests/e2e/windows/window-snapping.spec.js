@@ -759,31 +759,18 @@ test.describe('Window Snapping', () => {
         expect(settingsBefore).not.toBeNull();
         expect(await getRegistryWindowMaximized(page, 'settings')).toBe(false);
 
-        const maximizedViaHeader = await page.evaluate(modalId => {
-            const modal = document.getElementById(modalId || '');
-            const header = modal?.querySelector('.draggable-header');
-            if (!header) return false;
-            header.dispatchEvent(
-                new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 })
-            );
-            return true;
-        }, settingsWindowId);
-        expect(maximizedViaHeader).toBe(true);
+        const settingsHeader = page
+            .locator(`#${settingsWindowId}`)
+            .locator('.draggable-header')
+            .first();
+        await expect(settingsHeader).toBeVisible({ timeout: 5000 });
+        await settingsHeader.dispatchEvent('dblclick', { detail: 2 });
         await ensureSettingsMaximizeState(page, settingsWindowId, true);
 
         const settingsZoomed = await getWindowState(page, 'settings');
         expect(settingsZoomed).not.toBeNull();
 
-        const restoredViaHeader = await page.evaluate(modalId => {
-            const modal = document.getElementById(modalId || '');
-            const header = modal?.querySelector('.draggable-header');
-            if (!header) return false;
-            header.dispatchEvent(
-                new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 })
-            );
-            return true;
-        }, settingsWindowId);
-        expect(restoredViaHeader).toBe(true);
+        await settingsHeader.dispatchEvent('dblclick', { detail: 2 });
         await ensureSettingsMaximizeState(page, settingsWindowId, false);
 
         const settingsRestored = await getWindowState(page, 'settings');
