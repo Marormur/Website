@@ -14,6 +14,13 @@ export const en = {
             copyright: '© Marvin Temmen. All rights reserved.',
         },
         title: 'Profile & Career',
+        sidebarAria: 'Profile sections',
+        groups: {
+            person: 'Person',
+            career: 'Career',
+            skills: 'Skills',
+            contact: 'Contact',
+        },
         intro: 'Software developer – .NET / Backend / Cloud',
         pitch: 'Software developer with 4+ years of experience building and modernizing .NET applications. Focus: C#, WPF, SQL Server, and Azure Functions; experience with legacy migration (Perl → Azure), document management, and debugging code across teams. Goal: backend and cloud development with modern .NET.',
         tabs: {

@@ -14,6 +14,13 @@ export const de = {
             copyright: '© Marvin Temmen. Alle Rechte vorbehalten.',
         },
         title: 'Profil & Werdegang',
+        sidebarAria: 'Profilbereiche',
+        groups: {
+            person: 'Person',
+            career: 'Werdegang',
+            skills: 'Kompetenzen',
+            contact: 'Kontakt',
+        },
         intro: 'Softwareentwickler – .NET / Backend / Cloud',
         pitch: 'Softwareentwickler mit 4+ Jahren Berufserfahrung in der Entwicklung und Modernisierung von .NET-Anwendungen. Schwerpunkte: C#, WPF, SQL Server und Azure Functions; Erfahrung mit Legacy-Migration (Perl → Azure), Dokumentenmanagement und Fehleranalyse in fremdem Code. Ziel: Backend- und Cloud-Entwicklung mit modernem .NET.',
         tabs: {

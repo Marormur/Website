@@ -12,15 +12,6 @@ type ProfileWindowOptions = Partial<WindowConfig> & {
     initialSection?: ProfileSectionId;
 };
 
-const SECTION_ORDER: ProfileSectionId[] = [
-    'profile',
-    'experience',
-    'education',
-    'skills',
-    'projects',
-    'contact',
-];
-
 const SECTION_FALLBACK_LABELS: Record<ProfileSectionId, string> = {
     profile: 'Profil',
     experience: 'Berufserfahrung',
@@ -29,6 +20,38 @@ const SECTION_FALLBACK_LABELS: Record<ProfileSectionId, string> = {
     projects: 'Projekte',
     contact: 'Kontakt',
 };
+
+const SIDEBAR_GROUPS: {
+    id: string;
+    titleKey: string;
+    titleFallback: string;
+    sections: ProfileSectionId[];
+}[] = [
+    {
+        id: 'person',
+        titleKey: 'profilePage.groups.person',
+        titleFallback: 'Person',
+        sections: ['profile'],
+    },
+    {
+        id: 'career',
+        titleKey: 'profilePage.groups.career',
+        titleFallback: 'Werdegang',
+        sections: ['experience', 'education'],
+    },
+    {
+        id: 'skills',
+        titleKey: 'profilePage.groups.skills',
+        titleFallback: 'Kompetenzen',
+        sections: ['skills', 'projects'],
+    },
+    {
+        id: 'contact',
+        titleKey: 'profilePage.groups.contact',
+        titleFallback: 'Kontakt',
+        sections: ['contact'],
+    },
+];
 
 function text(
     tag: string,
@@ -61,22 +84,36 @@ function buildProfileContent(
     activeSection: ProfileSectionId,
     onSelectSection: (section: ProfileSectionId) => void
 ): VNode {
-    const tabButtons = SECTION_ORDER.map(section =>
+    const sidebarGroups = SIDEBAR_GROUPS.map(group =>
         h(
-            'button',
+            'div',
             {
-                type: 'button',
-                className: 'profile-tab-button',
-                role: 'tab',
-                id: `profile-tab-${section}`,
-                'data-profile-tab': section,
-                'aria-controls': `profile-panel-${section}`,
-                'aria-selected': section === activeSection ? 'true' : 'false',
-                tabIndex: section === activeSection ? 0 : -1,
-                'data-i18n': `profilePage.tabs.${section}`,
-                onclick: () => onSelectSection(section),
+                className: 'profile-sidebar-group',
+                role: 'group',
+                'aria-labelledby': `profile-sidebar-group-${group.id}`,
             },
-            SECTION_FALLBACK_LABELS[section]
+            text('div', group.titleKey, group.titleFallback, {
+                className: 'profile-sidebar-group-title',
+                id: `profile-sidebar-group-${group.id}`,
+            }),
+            ...group.sections.map(section =>
+                h(
+                    'button',
+                    {
+                        type: 'button',
+                        className: 'profile-sidebar-item',
+                        role: 'tab',
+                        id: `profile-tab-${section}`,
+                        'data-profile-tab': section,
+                        'aria-controls': `profile-panel-${section}`,
+                        'aria-selected': section === activeSection ? 'true' : 'false',
+                        tabIndex: section === activeSection ? 0 : -1,
+                        'data-i18n': `profilePage.tabs.${section}`,
+                        onclick: () => onSelectSection(section),
+                    },
+                    SECTION_FALLBACK_LABELS[section]
+                )
+            )
         )
     );
 
@@ -476,27 +513,37 @@ function buildProfileContent(
         'div',
         { className: 'profile-app' },
         h(
-            'header',
-            { className: 'profile-app-header' },
-            text('h1', 'profilePage.label', 'Profil', { className: 'profile-app-title' }),
-            text('p', 'profilePage.about.tagline', 'Profil und Werdegang von Marvin Temmen.', {
-                className: 'profile-app-subtitle',
-            })
-        ),
-        h(
             'nav',
-            { className: 'profile-tabs', role: 'tablist', 'aria-label': 'Profilbereiche' },
-            ...tabButtons
+            {
+                className: 'profile-sidebar',
+                role: 'tablist',
+                'aria-orientation': 'vertical',
+                'aria-label': 'Profilbereiche',
+                'data-i18n-aria-label': 'profilePage.sidebarAria',
+            },
+            ...sidebarGroups
         ),
         h(
             'div',
-            { className: 'profile-panels' },
-            profilePanel,
-            experiencePanel,
-            educationPanel,
-            skillsPanel,
-            projectsPanel,
-            contactPanel
+            { className: 'profile-main' },
+            h(
+                'header',
+                { className: 'profile-app-header' },
+                text('h1', 'profilePage.label', 'Profil', { className: 'profile-app-title' }),
+                text('p', 'profilePage.about.tagline', 'Profil und Werdegang von Marvin Temmen.', {
+                    className: 'profile-app-subtitle',
+                })
+            ),
+            h(
+                'div',
+                { className: 'profile-panels' },
+                profilePanel,
+                experiencePanel,
+                educationPanel,
+                skillsPanel,
+                projectsPanel,
+                contactPanel
+            )
         )
     );
 }
@@ -509,7 +556,7 @@ export class ProfileWindow extends BaseWindow {
         super({
             type: 'profile',
             title: 'Profil',
-            position: { x: 170, y: 80, width: 760, height: 640 },
+            position: { x: 170, y: 80, width: 820, height: 660 },
             ...windowConfig,
             resizable: true,
         });
@@ -538,7 +585,7 @@ export class ProfileWindow extends BaseWindow {
         const modal = super.createDOM();
 
         modal.classList.add('profile-window-shell');
-        modal.style.minWidth = '360px';
+        modal.style.minWidth = '560px';
         modal.style.minHeight = '420px';
 
         const tabBar = modal.querySelector<HTMLElement>(`#${this.id}-tabs`);
