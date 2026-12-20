@@ -287,7 +287,7 @@ export const de = {
             locationLabel: 'Wohnort',
             locationValue: 'Goch',
             focusLabel: 'Fokus',
-            focusValue: '.NET / Azure / Backend',
+            focusValue: '.NET / WPF / Azure',
             jobLabel: 'Beruf',
             jobValue: 'Softwareentwickler',
             profileButton: 'Profil ansehen',

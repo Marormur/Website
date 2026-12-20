@@ -24,6 +24,7 @@ test.describe('Profile window', () => {
         const aboutWindow = await openAboutWindow(page, 10000);
         await expect(aboutWindow).toBeVisible();
         await expect(aboutWindow.getByText(/Softwareentwickler.*\.NET.*Backend/i)).toBeVisible();
+        await expect(aboutWindow).toContainText('.NET / WPF / Azure');
         await expect(aboutWindow).not.toContainText('IBB');
         await expect(aboutWindow).not.toContainText('Weiterbildung');
 

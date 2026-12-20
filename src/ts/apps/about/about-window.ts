@@ -46,7 +46,7 @@ export function buildAboutWindowContentVNode(): VNode {
                 'p',
                 { className: 'about-fact-row', role: 'listitem' },
                 h('strong', { 'data-i18n': 'modals.about.focusLabel' }, 'Fokus'),
-                h('span', { 'data-i18n': 'modals.about.focusValue' }, '.NET / Azure / Backend')
+                h('span', { 'data-i18n': 'modals.about.focusValue' }, '.NET / WPF / Azure')
             )
         ),
         h(
