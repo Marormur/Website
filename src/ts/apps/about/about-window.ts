@@ -112,9 +112,9 @@ export class AboutWindow extends BaseWindow {
             title: 'Über Marvin',
             position: {
                 x: 140,
-                y: 90,
+                y: 80,
                 width: 420,
-                height: 560,
+                height: 640,
             },
             ...config,
             resizable: false,
