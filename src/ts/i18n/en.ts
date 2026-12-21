@@ -154,6 +154,7 @@ export const en = {
         title: "Marvin's website",
         subtitle: 'To explore the website, click <strong>Continue</strong>.',
         continue: 'Continue',
+        profile: 'Profile',
         controls: {
             closeTitle: 'Close',
             closeAria: 'Close window',
@@ -162,6 +163,7 @@ export const en = {
             zoomTitle: 'Fill window',
             zoomAria: 'Fill window',
             continueAria: 'Continue',
+            profileAria: 'Open profile',
         },
     },
     header: {

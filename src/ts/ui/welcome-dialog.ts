@@ -45,6 +45,7 @@ const CONTENT_ID = 'welcome-dialog-content';
 const WINDOW_CAPTION_ID = 'welcome-dialog-caption';
 const SUBTITLE_ID = 'welcome-dialog-subtitle';
 const CONTINUE_ID = 'welcome-dialog-continue';
+const PROFILE_ID = 'welcome-dialog-profile';
 const CLOSE_ID = 'welcome-dialog-close';
 const MINIMIZE_ID = 'welcome-dialog-minimize';
 const ZOOM_ID = 'welcome-dialog-zoom';
@@ -349,7 +350,15 @@ function buildOverlay(): HTMLElement {
                 content: '+';
             }
 
-            #${CONTINUE_ID} {
+            .welcome-dialog-actions {
+                display: flex;
+                align-items: flex-start;
+                justify-content: center;
+                gap: 12px;
+            }
+
+            #${CONTINUE_ID},
+            #${PROFILE_ID} {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -362,31 +371,38 @@ function buildOverlay(): HTMLElement {
                 transition: opacity 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
             }
 
-            #${CONTINUE_ID}:hover {
+            #${CONTINUE_ID}:hover,
+            #${PROFILE_ID}:hover {
                 opacity: 0.82;
                 transform: scale(1.04);
                 background: rgba(0,0,0,0.035);
             }
 
-            html.dark #${CONTINUE_ID}:hover {
+            html.dark #${CONTINUE_ID}:hover,
+            html.dark #${PROFILE_ID}:hover {
                 background: rgba(255,255,255,0.05);
             }
 
-            html.dark #${CONTINUE_ID} span:first-child {
+            html.dark #${CONTINUE_ID} span:first-child,
+            html.dark #${PROFILE_ID} span:first-child {
                 border-color: rgba(255,255,255,0.1) !important;
                 background: linear-gradient(180deg, rgba(90,95,108,0.5), rgba(57,61,70,0.5)) !important;
                 box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 18px rgba(0,0,0,0.2) !important;
             }
 
-            html.dark #${CONTINUE_ID} span:last-child {
+            html.dark #${CONTINUE_ID} span:last-child,
+            html.dark #${PROFILE_ID} span:last-child {
                 color: #f3f4f6 !important;
             }
 
-            html.dark #${CONTINUE_ID} svg path {
+            html.dark #${CONTINUE_ID} svg path,
+            html.dark #${PROFILE_ID} svg circle,
+            html.dark #${PROFILE_ID} svg path {
                 stroke: #f3f4f6;
             }
 
             #${CONTINUE_ID}:focus-visible,
+            #${PROFILE_ID}:focus-visible,
             .welcome-traffic-light:focus-visible {
                 outline: 2px solid rgba(0, 122, 255, 0.55);
                 outline-offset: 2px;
@@ -505,28 +521,54 @@ function buildOverlay(): HTMLElement {
 
                 <div style="width:100%;height:1px;background:rgba(15,23,42,0.08);margin-bottom:24px;"></div>
 
-                <button
-                    id="${CONTINUE_ID}"
-                    aria-label="Fortfahren"
-                    data-i18n-aria-label="welcomeDialog.controls.continueAria"
-                >
-                    <span style="
-                        width: 44px; height: 44px;
-                        border-radius: 50%;
-                        border: 1px solid rgba(0,0,0,0.12);
-                        display: flex; align-items: center; justify-content: center;
-                        background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(232,235,240,0.88));
-                        box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 18px rgba(15,23,42,0.12);
-                    ">
-                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                            <path d="M7 4l5 5-5 5" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </span>
-                    <span
-                        data-i18n="welcomeDialog.continue"
-                        style="font-size:12px;color:#1f2937;font-weight:600;letter-spacing:0.01em;"
-                    >Fortfahren</span>
-                </button>
+                <div class="welcome-dialog-actions">
+                    <button
+                        id="${PROFILE_ID}"
+                        aria-label="Profil öffnen"
+                        data-i18n-aria-label="welcomeDialog.controls.profileAria"
+                    >
+                        <span style="
+                            width: 44px; height: 44px;
+                            border-radius: 50%;
+                            border: 1px solid rgba(0,0,0,0.12);
+                            display: flex; align-items: center; justify-content: center;
+                            background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(232,235,240,0.88));
+                            box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 18px rgba(15,23,42,0.12);
+                        ">
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <circle cx="9" cy="6" r="3" stroke="#1f2937" stroke-width="1.8"/>
+                                <path d="M3.5 15c0-2.8 2.46-5 5.5-5s5.5 2.2 5.5 5" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <span
+                            data-i18n="welcomeDialog.profile"
+                            style="font-size:12px;color:#1f2937;font-weight:600;letter-spacing:0.01em;"
+                        >Profil</span>
+                    </button>
+
+                    <button
+                        id="${CONTINUE_ID}"
+                        aria-label="Fortfahren"
+                        data-i18n-aria-label="welcomeDialog.controls.continueAria"
+                    >
+                        <span style="
+                            width: 44px; height: 44px;
+                            border-radius: 50%;
+                            border: 1px solid rgba(0,0,0,0.12);
+                            display: flex; align-items: center; justify-content: center;
+                            background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(232,235,240,0.88));
+                            box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 8px 18px rgba(15,23,42,0.12);
+                        ">
+                            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                <path d="M7 4l5 5-5 5" stroke="#1f2937" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </span>
+                        <span
+                            data-i18n="welcomeDialog.continue"
+                            style="font-size:12px;color:#1f2937;font-weight:600;letter-spacing:0.01em;"
+                        >Fortfahren</span>
+                    </button>
+                </div>
             </div>
         </div>
     `;
@@ -672,8 +714,17 @@ function attachWindowControls(overlay: HTMLElement) {
     const minimizeButton = overlay.querySelector<HTMLButtonElement>(`#${MINIMIZE_ID}`);
     const zoomButton = overlay.querySelector<HTMLButtonElement>(`#${ZOOM_ID}`);
     const continueButton = overlay.querySelector<HTMLButtonElement>(`#${CONTINUE_ID}`);
+    const profileButton = overlay.querySelector<HTMLButtonElement>(`#${PROFILE_ID}`);
 
-    if (!win || !titlebar || !closeButton || !minimizeButton || !zoomButton || !continueButton) {
+    if (
+        !win ||
+        !titlebar ||
+        !closeButton ||
+        !minimizeButton ||
+        !zoomButton ||
+        !continueButton ||
+        !profileButton
+    ) {
         return;
     }
 
@@ -700,6 +751,12 @@ function attachWindowControls(overlay: HTMLElement) {
     continueButton.addEventListener('click', event => {
         event.stopPropagation();
         dismiss(overlay);
+    });
+
+    profileButton.addEventListener('click', event => {
+        event.stopPropagation();
+        dismiss(overlay);
+        window.ProfileWindow?.focusOrCreate?.();
     });
 
     win.addEventListener('mousedown', () => {
