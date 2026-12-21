@@ -6,6 +6,9 @@ test.describe('Session Export/Import', () => {
     test.beforeEach(async ({ page, baseURL }) => {
         await gotoHome(page, baseURL);
         await waitForAppReady(page);
+        // Session restore can still be in flight after __APP_READY; let it finish
+        // before clearing storage, otherwise it can overwrite freshly created tabs.
+        await page.waitForFunction(() => window.__SESSION_RESTORED === true, { timeout: 15000 });
         await page.evaluate(() => {
             localStorage.removeItem('multi-window-session');
             localStorage.removeItem('windowInstancesSession');
@@ -14,6 +17,10 @@ test.describe('Session Export/Import', () => {
             window.TerminalInstanceManager?.destroyAllInstances?.();
             window.TextEditorInstanceManager?.destroyAllInstances?.();
         });
+        await page.waitForFunction(
+            () => (window.WindowRegistry?.getAllWindows?.() || []).length === 0,
+            { timeout: 5000 }
+        );
     });
 
     async function waitForTerminalCount(page, count) {
@@ -24,7 +31,7 @@ test.describe('Session Export/Import', () => {
                 return total >= expected;
             },
             count,
-            { timeout: 8000 }
+            { timeout: 15000 }
         );
     }
 
@@ -183,21 +190,27 @@ test.describe('Session Export/Import', () => {
         expect(importSuccess).toBe(true);
         await waitForTerminalCount(page, 1);
 
-        // Verify state was preserved
-        const restoredState = await page.evaluate(() => {
-            const terminalWindow = (window.WindowRegistry?.getAllWindows?.('terminal') || [])[0];
-            const session = terminalWindow?.activeSession;
-            if (!session) return null;
-            return {
-                currentPath: session.vfsCwd || session.currentPath || null,
-                commandHistory: session.commandHistory || [],
-            };
-        });
-
-        expect(restoredState).toBeTruthy();
-        if (!restoredState) return;
-        expect(restoredState.currentPath).toBe('/Users/marvin/Documents');
-        expect(restoredState.commandHistory).toEqual(['ls', 'cd /Users/marvin/Documents', 'pwd']);
+        // The restored session state can be applied shortly after the window/tab appears.
+        await expect
+            .poll(
+                async () =>
+                    await page.evaluate(() => {
+                        const terminalWindow = (window.WindowRegistry?.getAllWindows?.(
+                            'terminal'
+                        ) || [])[0];
+                        const session = terminalWindow?.activeSession;
+                        if (!session) return null;
+                        return {
+                            currentPath: session.vfsCwd || session.currentPath || null,
+                            commandHistory: session.commandHistory || [],
+                        };
+                    }),
+                { timeout: 5000 }
+            )
+            .toEqual({
+                currentPath: '/Users/marvin/Documents',
+                commandHistory: ['ls', 'cd /Users/marvin/Documents', 'pwd'],
+            });
     });
 
     test('should handle menu-triggered export', async ({ page }) => {
