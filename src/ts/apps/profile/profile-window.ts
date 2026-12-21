@@ -613,7 +613,10 @@ export class ProfileWindow extends BaseWindow {
 
     private isCompactMobileLayout(): boolean {
         if (document.documentElement.getAttribute('data-ui-mode') === 'mobile') return true;
-        const width = this.element?.getBoundingClientRect().width ?? window.innerWidth;
+        // Before insertion the DOM rect is 0; fall back to the configured width.
+        const measuredWidth = this.element?.getBoundingClientRect().width ?? 0;
+        const width =
+            measuredWidth > 0 ? measuredWidth : (this.position?.width ?? window.innerWidth);
         return width <= 640;
     }
 
