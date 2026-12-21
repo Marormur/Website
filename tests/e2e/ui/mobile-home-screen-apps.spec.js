@@ -15,7 +15,9 @@ test.describe('Mobile home screen apps', () => {
             .toBe('mobile');
     });
 
-    test('lists all apps and opens the profile window from the home screen', async ({ page }) => {
+    test('lists mobile apps and navigates the profile window like mobile settings', async ({
+        page,
+    }) => {
         const windowIds = await page
             .locator('.mobile-home-app-icon')
             .evaluateAll(elements =>
@@ -31,10 +33,10 @@ test.describe('Mobile home screen apps', () => {
                 'image-modal',
                 'settings-modal',
                 'profile-modal',
-                'code-editor-modal',
-                'preview-modal',
             ])
         );
+        expect(windowIds).not.toContain('code-editor-modal');
+        expect(windowIds).not.toContain('preview-modal');
 
         const profileIcon = page.locator('.mobile-home-app-icon[data-window-id="profile-modal"]');
         await expect(profileIcon).toBeVisible();
@@ -42,5 +44,31 @@ test.describe('Mobile home screen apps', () => {
 
         const profileWindow = page.locator('.profile-window-shell').last();
         await expect(profileWindow).toBeVisible({ timeout: 10000 });
+        await expect(profileWindow.locator('.profile-app')).toHaveAttribute(
+            'data-profile-layout',
+            'compact-mobile'
+        );
+        await expect(profileWindow.locator('.profile-app')).toHaveAttribute(
+            'data-profile-mobile-view',
+            'menu'
+        );
+        await expect(profileWindow.locator('.profile-sidebar')).toBeVisible();
+        await expect(profileWindow.locator('.profile-main')).toBeHidden();
+
+        await profileWindow.locator('[data-profile-tab="experience"]').click();
+        await expect(profileWindow.locator('.profile-app')).toHaveAttribute(
+            'data-profile-mobile-view',
+            'detail'
+        );
+        await expect(profileWindow.locator('.profile-sidebar')).toBeHidden();
+        await expect(profileWindow.locator('[data-profile-panel="experience"]')).toBeVisible();
+
+        await profileWindow.locator('.profile-mobile-back').click();
+        await expect(profileWindow.locator('.profile-app')).toHaveAttribute(
+            'data-profile-mobile-view',
+            'menu'
+        );
+        await expect(profileWindow.locator('.profile-sidebar')).toBeVisible();
+        await expect(profileWindow.locator('.profile-main')).toBeHidden();
     });
 });
