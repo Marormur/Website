@@ -94,6 +94,12 @@ async function getSnapMetrics(page, side) {
     return await page.evaluate(side => window.computeSnapMetrics?.(side) || null, side);
 }
 
+// WebKit reports subpixel window metrics (e.g. 673.996704 for 674); compare
+// geometry with a 0.5px tolerance instead of strict equality.
+function expectMetricClose(actual, expected) {
+    expect(actual).toBeCloseTo(expected, 0);
+}
+
 async function getRegistryWindowMaximized(page, type) {
     return await page.evaluate(type => {
         const windows = window.WindowRegistry?.getWindowsByType?.(type) || [];
@@ -408,6 +414,9 @@ async function dragWindowHandleWithMouse(page, selector, moveDelta, startOffsets
                 })
             );
 
+            // Let the drag handler settle (especially WebKit when restoring from maximized).
+            await new Promise(resolve => requestAnimationFrame(resolve));
+
             document.dispatchEvent(
                 new MouseEvent('mousemove', {
                     bubbles: true,
@@ -489,6 +498,8 @@ async function dragDialogWithPointerEvents(page, modalId, selector, moveDelta) {
                     isPrimary: true,
                 })
             );
+
+            await new Promise(resolve => requestAnimationFrame(resolve));
 
             window.dispatchEvent(
                 new PointerEvent('pointermove', {
@@ -581,10 +592,10 @@ test.describe('Window Snapping', () => {
 
             expect(normalizedLeftSnap).not.toBeNull();
             if (normalizedLeftSnap.snapped === 'left') {
-                expect(normalizedLeftSnap.left).toBe(expected.left);
-                expect(normalizedLeftSnap.top).toBe(expected.top);
-                expect(normalizedLeftSnap.width).toBe(expected.width);
-                expect(normalizedLeftSnap.height).toBe(expected.height);
+                expectMetricClose(normalizedLeftSnap.left, expected.left);
+                expectMetricClose(normalizedLeftSnap.top, expected.top);
+                expectMetricClose(normalizedLeftSnap.width, expected.width);
+                expectMetricClose(normalizedLeftSnap.height, expected.height);
             } else {
                 expect(typeof normalizedLeftSnap.left).toBe('number');
                 expect(typeof normalizedLeftSnap.width).toBe('number');
@@ -614,13 +625,13 @@ test.describe('Window Snapping', () => {
             const leftSnap = await dragAndSnap(page, scenario.type, 'left');
             const expectedLeft = await getSnapMetrics(page, 'left');
             if (leftSnap.snapped === 'left') {
-                expect(leftSnap.width).toBe(expectedLeft.width);
+                expectMetricClose(leftSnap.width, expectedLeft.width);
             } else {
-                expect(leftSnap.width).toBe(scenario.position.width);
+                expectMetricClose(leftSnap.width, scenario.position.width);
             }
 
             const released = await dragWithoutSnap(page, scenario.type, 420);
-            expect(released.width).toBe(scenario.position.width);
+            expectMetricClose(released.width, scenario.position.width);
             expect(released.left).toBeGreaterThan(100);
 
             const rightSnap = await dragAndSnap(page, scenario.type, 'right');
@@ -632,10 +643,10 @@ test.describe('Window Snapping', () => {
                     : await dragAndSnap(page, scenario.type, 'right');
 
             expect(normalizedRightSnap.snapped).toBe('right');
-            expect(normalizedRightSnap.left).toBe(expectedRight.left);
-            expect(normalizedRightSnap.top).toBe(expectedRight.top);
-            expect(normalizedRightSnap.width).toBe(expectedRight.width);
-            expect(normalizedRightSnap.height).toBe(expectedRight.height);
+            expectMetricClose(normalizedRightSnap.left, expectedRight.left);
+            expectMetricClose(normalizedRightSnap.top, expectedRight.top);
+            expectMetricClose(normalizedRightSnap.width, expectedRight.width);
+            expectMetricClose(normalizedRightSnap.height, expectedRight.height);
         }
     });
 
@@ -695,8 +706,8 @@ test.describe('Window Snapping', () => {
         const restored = await getWindowState(page, 'photos');
         expect(restored).not.toBeNull();
         if (restored.snapped === null) {
-            expect(restored.width).toBe(before.width);
-            expect(restored.height).toBe(before.height);
+            expectMetricClose(restored.width, before.width);
+            expectMetricClose(restored.height, before.height);
             expect(restored.left).toBeGreaterThan(100);
             expect(restored.top).toBeGreaterThan(before.top);
         } else {
@@ -704,10 +715,10 @@ test.describe('Window Snapping', () => {
             expect(['left', 'right']).toContain(restored.snapped);
             const expectedSnap = await getSnapMetrics(page, restored.snapped);
             expect(expectedSnap).not.toBeNull();
-            expect(restored.left).toBe(expectedSnap.left);
-            expect(restored.top).toBe(expectedSnap.top);
-            expect(restored.width).toBe(expectedSnap.width);
-            expect(restored.height).toBe(expectedSnap.height);
+            expectMetricClose(restored.left, expectedSnap.left);
+            expectMetricClose(restored.top, expectedSnap.top);
+            expectMetricClose(restored.width, expectedSnap.width);
+            expectMetricClose(restored.height, expectedSnap.height);
         }
     });
 
@@ -747,8 +758,8 @@ test.describe('Window Snapping', () => {
         }
 
         const finderRestored = await getWindowState(page, 'finder');
-        expect(finderRestored.width).toBe(finderBefore.width);
-        expect(finderRestored.height).toBe(finderBefore.height);
+        expectMetricClose(finderRestored.width, finderBefore.width);
+        expectMetricClose(finderRestored.height, finderBefore.height);
 
         const settingsWindow = await openSettingsWindow(page, 5000);
         await expect(settingsWindow).toBeVisible({ timeout: 5000 });
@@ -774,8 +785,8 @@ test.describe('Window Snapping', () => {
         await ensureSettingsMaximizeState(page, settingsWindowId, false);
 
         const settingsRestored = await getWindowState(page, 'settings');
-        expect(settingsRestored.width).toBe(settingsBefore.width);
-        expect(settingsRestored.height).toBe(settingsBefore.height);
+        expectMetricClose(settingsRestored.width, settingsBefore.width);
+        expectMetricClose(settingsRestored.height, settingsBefore.height);
     });
 
     test('settings dialog can be dragged via pointer events', async ({ page }) => {
@@ -824,7 +835,7 @@ test.describe('Window Snapping', () => {
         if (!dragged.ok) {
             // Firefox occasionally misses synthetic pointer drag; fallback to mouse events.
             dragged = await page.evaluate(
-                ({ modalId, moveDelta }) => {
+                async ({ modalId, moveDelta }) => {
                     const modal = document.getElementById(modalId || '');
                     const handle = modal?.querySelector('.draggable-header');
                     const target =
@@ -852,6 +863,7 @@ test.describe('Window Snapping', () => {
                             clientY: startY,
                         })
                     );
+                    await new Promise(resolve => requestAnimationFrame(resolve));
                     window.dispatchEvent(
                         new MouseEvent('mousemove', {
                             bubbles: true,
