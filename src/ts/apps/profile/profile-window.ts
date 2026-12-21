@@ -82,7 +82,8 @@ function fact(
 
 function buildProfileContent(
     activeSection: ProfileSectionId,
-    onSelectSection: (section: ProfileSectionId) => void
+    onSelectSection: (section: ProfileSectionId) => void,
+    onNavigateBack: () => void
 ): VNode {
     const sidebarGroups = SIDEBAR_GROUPS.map(group =>
         h(
@@ -511,7 +512,29 @@ function buildProfileContent(
 
     return h(
         'div',
-        { className: 'profile-app' },
+        {
+            className: 'profile-app',
+            'data-profile-layout': 'default',
+            'data-profile-mobile-view': 'menu',
+        },
+        h(
+            'header',
+            { className: 'profile-mobile-topbar' },
+            h(
+                'button',
+                {
+                    type: 'button',
+                    className: 'profile-mobile-back',
+                    'aria-label': 'Zurück',
+                    'data-i18n-aria-label': 'common.back',
+                    title: 'Zurück',
+                    'data-i18n-title': 'common.back',
+                    onclick: onNavigateBack,
+                },
+                '‹'
+            ),
+            text('h1', 'profilePage.label', 'Profil', { className: 'profile-mobile-title' })
+        ),
         h(
             'nav',
             {
@@ -521,6 +544,26 @@ function buildProfileContent(
                 'aria-label': 'Profilbereiche',
                 'data-i18n-aria-label': 'profilePage.sidebarAria',
             },
+            h(
+                'div',
+                { className: 'profile-mobile-profile-card' },
+                h('img', {
+                    src: './src/ts/apps/about/profil.jpg',
+                    alt: 'Marvin Temmen',
+                    className: 'profile-mobile-profile-avatar',
+                }),
+                h(
+                    'div',
+                    { className: 'profile-mobile-profile-copy' },
+                    h('strong', {}, 'Marvin Temmen'),
+                    text(
+                        'span',
+                        'profilePage.intro',
+                        'Softwareentwickler – .NET / Backend / Cloud',
+                        { className: 'profile-mobile-profile-subline' }
+                    )
+                )
+            ),
             ...sidebarGroups
         ),
         h(
@@ -550,6 +593,8 @@ function buildProfileContent(
 
 export class ProfileWindow extends BaseWindow {
     private activeSection: ProfileSectionId;
+    private mobileView: 'menu' | 'detail';
+    private readonly responsiveSyncListener = (): void => this.syncResponsiveLayout();
 
     constructor(config?: ProfileWindowOptions) {
         const { initialSection, ...windowConfig } = config || {};
@@ -561,9 +606,34 @@ export class ProfileWindow extends BaseWindow {
             resizable: true,
         });
         this.activeSection = initialSection || 'profile';
+        const startsInMobileMode =
+            document.documentElement.getAttribute('data-ui-mode') === 'mobile';
+        this.mobileView = startsInMobileMode && !initialSection ? 'menu' : 'detail';
     }
 
-    setSection(section: ProfileSectionId): void {
+    private isCompactMobileLayout(): boolean {
+        if (document.documentElement.getAttribute('data-ui-mode') === 'mobile') return true;
+        // Before insertion the DOM rect is 0; fall back to the configured width.
+        const measuredWidth = this.element?.getBoundingClientRect().width ?? 0;
+        const width =
+            measuredWidth > 0 ? measuredWidth : (this.position?.width ?? window.innerWidth);
+        return width <= 640;
+    }
+
+    private syncResponsiveLayout(): void {
+        const app = this.element?.querySelector<HTMLElement>('.profile-app');
+        if (!app) return;
+        const compact = this.isCompactMobileLayout();
+        app.dataset.profileLayout = compact ? 'compact-mobile' : 'default';
+        app.dataset.profileMobileView = compact ? this.mobileView : 'detail';
+    }
+
+    private showMobileMenu(): void {
+        this.mobileView = 'menu';
+        this.syncResponsiveLayout();
+    }
+
+    setSection(section: ProfileSectionId, options: { openDetail?: boolean } = {}): void {
         this.activeSection = section;
         const root = this.element;
         if (!root) return;
@@ -579,6 +649,11 @@ export class ProfileWindow extends BaseWindow {
         panels.forEach(panel => {
             panel.hidden = panel.dataset.profilePanel !== section;
         });
+
+        if (options.openDetail !== false) {
+            this.mobileView = 'detail';
+        }
+        this.syncResponsiveLayout();
     }
 
     createDOM(): HTMLElement {
@@ -597,7 +672,11 @@ export class ProfileWindow extends BaseWindow {
         if (this.contentElement) {
             this.contentElement.className = 'profile-window-content flex-1 overflow-hidden';
             const content = createElement(
-                buildProfileContent(this.activeSection, section => this.setSection(section))
+                buildProfileContent(
+                    this.activeSection,
+                    section => this.setSection(section),
+                    () => this.showMobileMenu()
+                )
             );
             this.contentElement.replaceChildren(content);
             const appI18n = (
@@ -606,10 +685,19 @@ export class ProfileWindow extends BaseWindow {
                 }
             ).appI18n;
             appI18n?.applyTranslations?.(this.contentElement);
-            this.setSection(this.activeSection);
+            this.setSection(this.activeSection, { openDetail: false });
+            window.addEventListener('resize', this.responsiveSyncListener);
+            window.addEventListener('uiModeEffectiveChange', this.responsiveSyncListener);
+            this.syncResponsiveLayout();
         }
 
         return modal;
+    }
+
+    destroy(): void {
+        window.removeEventListener('resize', this.responsiveSyncListener);
+        window.removeEventListener('uiModeEffectiveChange', this.responsiveSyncListener);
+        super.destroy();
     }
 
     static create(config?: ProfileWindowOptions): ProfileWindow {

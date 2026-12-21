@@ -1068,6 +1068,13 @@ logger.debug('UI', 'Mobile Paging (TS) loaded');
                 action: 'openWindow',
                 windowId: 'settings-modal',
             },
+            {
+                id: 'profile',
+                iconKey: 'profile' as ProgramIconKey,
+                label: translate('programs.profile.label', 'Profil'),
+                action: 'openWindow',
+                windowId: 'profile-modal',
+            },
         ];
 
         // Build HTML for app grid
@@ -1194,8 +1201,7 @@ logger.debug('UI', 'Mobile Paging (TS) loaded');
 
         // Initialize LaunchpadSystem in fullscreen mode
         const LaunchpadSystem = (window as unknown as Record<string, unknown>).LaunchpadSystem as
-            | { initFullscreen?: (container: HTMLElement) => void }
-            | undefined;
+            { initFullscreen?: (container: HTMLElement) => void } | undefined;
 
         if (LaunchpadSystem?.initFullscreen) {
             LaunchpadSystem.initFullscreen(launchpadContainer);
