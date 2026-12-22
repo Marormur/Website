@@ -5854,6 +5854,8 @@ html.dark .mobile-home-app-icon:active {
     align-items: center;
     justify-content: center;
     font-size: 40px;
+    /* Clip full-bleed raster icons (e.g. profile photo) to the rounded tile. */
+    overflow: hidden;
     box-shadow:
         0 12px 24px rgba(15, 23, 42, 0.22),
         0 1px 0 rgba(255, 255, 255, 0.7) inset;
@@ -5862,6 +5864,14 @@ html.dark .mobile-home-app-icon:active {
 html.dark .mobile-home-app-icon-graphic {
     background: rgba(57, 61, 70, 0.46);
     box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+/* Match desktop/launchpad behavior: fill the tile and inherit its rounding. */
+.mobile-home-app-icon-graphic .program-icon-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
 }
 
 .mobile-home-app-icon-label {
