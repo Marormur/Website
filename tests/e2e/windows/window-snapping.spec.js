@@ -22,13 +22,21 @@ async function resetWindowSessions(page) {
     });
 }
 
+async function waitForSessionRestore(page) {
+    // Session restore runs asynchronously after __APP_READY; interacting before
+    // it finishes can race with restored windows overwriting the test state.
+    await page.waitForFunction(() => window.__SESSION_RESTORED === true, { timeout: 15000 });
+}
+
 async function bootFreshDesktop(page, baseURL) {
     await page.goto(baseURL + '/index.html');
     await waitForAppReady(page);
+    await waitForSessionRestore(page);
     await dismissWelcomeDialogIfPresent(page);
     await resetWindowSessions(page);
     await page.reload();
     await waitForAppReady(page);
+    await waitForSessionRestore(page);
     await dismissWelcomeDialogIfPresent(page);
 }
 

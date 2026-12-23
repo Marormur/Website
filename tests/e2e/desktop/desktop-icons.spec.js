@@ -4,7 +4,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
-const { gotoHome } = require('../utils');
+const { gotoHome, dismissWelcomeDialogIfPresent } = require('../utils');
 
 test.describe('Desktop Icons - Basic', () => {
     test('desktop icons are rendered', async ({ page, baseURL }) => {
@@ -47,6 +47,10 @@ test.describe('Desktop Icons - Basic', () => {
 
     test('projects shortcut opens Finder in GitHub projects view', async ({ page, baseURL }) => {
         await gotoHome(page, baseURL);
+        await dismissWelcomeDialogIfPresent(page);
+        // Wait for the asynchronous session restore so the shortcut cannot race
+        // with a late restore that opens a second Finder window.
+        await page.waitForFunction(() => window.__SESSION_RESTORED === true, { timeout: 15000 });
 
         const projectsIcon = page.locator(
             '#desktop-icons .desktop-icon-button[data-item-id="projects"]'
